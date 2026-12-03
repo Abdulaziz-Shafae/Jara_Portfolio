@@ -1,0 +1,14 @@
+.tattoo-background,.tattoo-base,.tattoo-glow,.tattoo-diffusion,.tattoo-alpha,.tattoo-strokes{position:absolute;inset:0;pointer-events:none}
+.tattoo-base{width:100%;height:100%;object-fit:cover}
+.tattoo-filter{position:absolute}
+.tattoo-glow{
+  opacity:0;
+  mask-image:radial-gradient(circle var(--glow-radius) at var(--glow-x, 50%) var(--glow-y, 50%),black, #000b 35%, #0004 72%, transparent);
+  transition:opacity var(--glow-fade) ease-out;
+}
+.tattoo-glow[data-active=true]{opacity:var(--glow-intensity);transition-duration:95ms}
+.tattoo-diffusion{filter:drop-shadow(0 0 var(--glow-diffusion) var(--glow-color));transition:filter 180ms ease}
+.tattoo-strokes{background:var(--glow-color);mask:var(--tattoo-image) center/cover no-repeat;transition:background-color 180ms ease}
+@media(prefers-reduced-motion:reduce){
+  .tattoo-glow,.tattoo-diffusion,.tattoo-strokes{transition:none}
+}

@@ -74,7 +74,8 @@ export function MusicSection() {
   const slots = useRef<(HTMLSpanElement | null)[]>([])
   const discs = useRef<(HTMLDivElement | null)[]>([])
   const controller = useRef<{ toggle: () => void; startStop: () => void; select: (index: number | null) => void;
-    step: (delta: number) => void; seek: (time: number) => void; setVolume: (volume: number) => void }>(null)
+    step: (delta: number) => void; seek: (time: number) => void; setVolume: (volume: number) => void;
+    startArmSeek: () => boolean; moveArmSeek: (progress: number) => void; endArmSeek: () => void }>(null)
   const [track, setTrack] = useState<number | null>(firstTrack)
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState(false)
@@ -95,6 +96,8 @@ export function MusicSection() {
     let lastSelected = firstTrack
     let state: Mode = 'idle'
     let locked = false
+    let armSeek: { resume: boolean; time: number } | null = null
+    let armOnRecord = false
     let inView = false
     let disposed = false
     let angle = 0
@@ -148,7 +151,7 @@ export function MusicSection() {
 
     function spin(_time: number, delta: number) {
       if (!inView) return
-      if (state === 'playing' && !locked) {
+      if (state === 'playing' && !locked && !armSeek) {
         rotateArm(grooveAngle(player.time, player.duration) + (motion.matches ? 0 : seekMotion.offset))
       }
       if (motion.matches || selected === null || motor.speed === 0) return
@@ -190,9 +193,9 @@ export function MusicSection() {
         .to(armElement, { scale: 1, duration: 0.1 * time }, at + 0.30 * time)
     }
 
-    async function startPlayback() {
+    async function startPlayback(restartAtEnd = true) {
       try {
-        await player.play()
+        await player.play(restartAtEnd)
         if (!disposed) {
           setHasPlayed(true)
           changeMode('playing')
@@ -210,19 +213,20 @@ export function MusicSection() {
     }
 
     function halt(stop: boolean) {
-      if (selected === null || locked) return
+      if (selected === null || locked || armSeek) return
       const sequence = begin()
       player.pause()
       if (stop) player.seek(0)
       setCurrentTime(player.time)
       setMotor(0, 0.55)
       changeMode(stop ? 'stopped' : 'paused')
+      armOnRecord = false
       moveArm(sequence, restAngle, 0)
       sequence.call(finish)
     }
 
     function toggle() {
-      if (selected === null || locked) return
+      if (selected === null || locked || armSeek) return
       if (state === 'playing') {
         halt(false)
         return
@@ -238,9 +242,10 @@ export function MusicSection() {
     }
 
     function select(next: number | null) {
-      if (locked || next === selected) return
+      if (locked || armSeek || next === selected) return
       const sequence = begin()
       const previous = selected
+      armOnRecord = false
       const time = motion.matches ? 0 : 1
       player.pause()
       changeMode('switching')
@@ -290,11 +295,14 @@ export function MusicSection() {
       toggle, startStop: () => state === 'playing' ? halt(true) : toggle(), select,
       step: delta => select((lastSelected + delta + tracks.length) % tracks.length),
       seek: time => {
-        if (locked || selected === null) return
+        if (locked || armSeek || selected === null) return
         player.seek(time)
         setCurrentTime(player.time)
         endReachedAt = null
-        if (state !== 'playing') return
+        if (state !== 'playing') {
+          if (armOnRecord) rotateArm(grooveAngle(player.time, player.duration))
+          return
+        }
         seekTween?.kill()
         const target = grooveAngle(player.time, player.duration)
         if (motion.matches) {
@@ -305,6 +313,39 @@ export function MusicSection() {
         }
       },
       setVolume: value => { player.setVolume(value); setVolume(value) },
+      startArmSeek: () => {
+        if (locked || armSeek || selected === null || player.duration <= 0) return false
+        const resume = state === 'playing'
+        player.pause()
+        armSeek = { resume, time: player.time }
+        armOnRecord = true
+        seekTween?.kill()
+        seekMotion.offset = 0
+        endReachedAt = null
+        setHasPlayed(true)
+        setMotor(0, 0.18)
+        changeMode('paused')
+        return true
+      },
+      moveArmSeek: progress => {
+        if (!armSeek) return
+        armSeek.time = progress * player.duration
+        setDuration(player.duration)
+        setCurrentTime(armSeek.time)
+        rotateArm(grooveAngle(armSeek.time, player.duration))
+      },
+      endArmSeek: () => {
+        if (!armSeek) return
+        const { resume, time } = armSeek
+        armSeek = null
+        player.seek(time)
+        setCurrentTime(player.time)
+        if (resume) {
+          begin()
+          setMotor(config.rpm, 0.24)
+          void startPlayback(false)
+        }
+      },
     }
 
     measure()
@@ -323,7 +364,7 @@ export function MusicSection() {
     })
     visibility.observe(section.current!)
     const clock = window.setInterval(() => {
-      if (state === 'playing' && !locked) {
+      if (state === 'playing' && !locked && !armSeek) {
         const time = player.time
         const duration = player.duration
         setCurrentTime(time)
@@ -334,6 +375,7 @@ export function MusicSection() {
             const sequence = begin()
             player.pause()
             changeMode('stopped')
+            armOnRecord = false
             setMotor(0, 0.55)
             moveArm(sequence, restAngle, 0)
             sequence.call(finish)
@@ -369,6 +411,8 @@ export function MusicSection() {
       <div className="stage" ref={stage}>
         <div className="left-column">
           <Turntable platter={platter} arm={arm} playing={playing} showHint={!hasPlayed && visible} busy={busy} detached={track === null}
+            onSeekStart={() => controller.current?.startArmSeek() ?? false}
+            onSeekMove={progress => controller.current?.moveArmSeek(progress)} onSeekEnd={() => controller.current?.endArmSeek()}
             volume={volume} setVolume={updateVolume} onToggle={() => controller.current?.toggle()} onStartStop={() => controller.current?.startStop()} />
           <Controls track={track === null ? null : tracks[track]} currentTime={currentTime} duration={duration}
             volume={volume} playing={playing} busy={busy} status={status}

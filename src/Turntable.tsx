@@ -1,4 +1,5 @@
-import type { CSSProperties, RefObject } from 'react'
+import { useRef } from 'react'
+import type { CSSProperties, PointerEvent, RefObject } from 'react'
 import { asset } from './tracks'
 
 const layers = [
@@ -32,6 +33,14 @@ export function grooveAngle(currentTime: number, duration: number) {
   return (centerBearing - offset - stylusBearing) * 180 / Math.PI
 }
 
+function grooveProgress(rotation: number) {
+  if (rotation <= grooveAngle(0, 1)) return 0
+  if (rotation >= grooveAngle(1, 1)) return 1
+  const offset = stylusBearing + rotation * Math.PI / 180 - centerBearing
+  const radius = Math.hypot(centerDistance - armLength * Math.cos(offset), armLength * Math.sin(offset))
+  return Math.max(0, Math.min(1, (outerGroove - radius) / (outerGroove - innerGroove)))
+}
+
 function box(x: number, y: number, width: number, height: number): CSSProperties {
   return { left: x / 6.64 + '%', top: y / 4.51 + '%', width: width / 6.64 + '%', height: height / 4.51 + '%' }
 }
@@ -47,9 +56,58 @@ interface Props {
   setVolume: (volume: number) => void
   onToggle: () => void
   onStartStop: () => void
+  onSeekStart: () => boolean
+  onSeekMove: (progress: number) => void
+  onSeekEnd: () => void
 }
 
-export function Turntable({ platter, arm, playing, showHint, busy, detached, volume, setVolume, onToggle, onStartStop }: Props) {
+export function Turntable({ platter, arm, playing, showHint, busy, detached, volume, setVolume, onToggle, onStartStop,
+  onSeekStart, onSeekMove, onSeekEnd }: Props) {
+  const gesture = useRef<{ id: number; x: number; y: number; bearing: number; rotation: number; dragging: boolean }>(null)
+  const suppressClick = useRef(false)
+
+  function bearing(event: PointerEvent<HTMLButtonElement>) {
+    const deck = event.currentTarget.parentElement!.getBoundingClientRect()
+    return Math.atan2((event.clientY - deck.top) * 451 / deck.height - pivot.y,
+      (event.clientX - deck.left) * 664 / deck.width - pivot.x)
+  }
+
+  function start(event: PointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || busy || detached) return
+    suppressClick.current = false
+    const matrix = new DOMMatrix(getComputedStyle(event.currentTarget).transform)
+    gesture.current = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, bearing: bearing(event),
+      rotation: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, dragging: false,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function move(event: PointerEvent<HTMLButtonElement>) {
+    const active = gesture.current
+    if (!active || active.id !== event.pointerId) return
+    if (!active.dragging) {
+      if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < 6) return
+      suppressClick.current = true
+      if (!onSeekStart()) return
+      active.dragging = true
+      event.currentTarget.dataset.dragging = 'true'
+    }
+    const delta = bearing(event) - active.bearing
+    const rotation = active.rotation + Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI
+    onSeekMove(grooveProgress(rotation))
+  }
+
+  function end(event: PointerEvent<HTMLButtonElement>) {
+    const active = gesture.current
+    if (!active || active.id !== event.pointerId) return
+    gesture.current = null
+    if (active.dragging) {
+      delete event.currentTarget.dataset.dragging
+      onSeekEnd()
+    }
+  }
+
   return <div className="deck">
     <div className="feet" />
     <div className="body" />
@@ -72,9 +130,11 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
         onChange={event => setVolume(Number(event.currentTarget.value) / 100)} />
     </div>
     <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint}
-      onClick={onToggle} aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>
+      onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      onClick={event => { if (event.detail === 0 || !suppressClick.current) onToggle() }}
+      aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>
       <span className="arm-art"><img src={asset('cc1c5.svg')} alt="" /></span>
-      <span className="arm-tooltip" aria-hidden="true">{playing ? 'CLICK TO PAUSE' : 'CLICK TO PLAY'}</span>
+      <span className="arm-tooltip" aria-hidden="true">{playing ? 'CLICK TO PAUSE · DRAG TO SEEK' : 'CLICK TO PLAY · DRAG TO SEEK'}</span>
     </button>
     <button className="stop layer" style={box(551, 276, 54, 31)} data-playing={playing} onClick={onStartStop} disabled={busy || detached}>{playing ? 'STOP' : 'START'}</button>
   </div>

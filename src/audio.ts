@@ -26,7 +26,8 @@ export class Playback {
     this.media.load()
   }
 
-  async play() {
+  async play(restartAtEnd = true) {
+    if (!restartAtEnd && this.time >= this.duration) return
     if (this.time >= this.duration) this.seek(0)
     if (this.track?.audio) await this.media.play()
     else this.started = performance.now()

@@ -160,7 +160,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   } else {
     await grip.hover({ force: true })
     await expect(tooltip).toHaveCSS('opacity', '1')
-    await expect(tooltip).toHaveText('CLICK TO PLAY')
+    await expect(tooltip).toHaveText('CLICK TO PLAY · DRAG TO SEEK')
     await arm.focus()
     await expect(arm.locator('.arm-art')).toHaveCSS('outline-width', '2px')
     await arm.press('Enter')
@@ -169,7 +169,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(arm).toHaveAttribute('data-hint', 'false')
   if (info.project.name === 'desktop') {
     await grip.hover({ force: true })
-    await expect(tooltip).toHaveText('CLICK TO PAUSE')
+    await expect(tooltip).toHaveText('CLICK TO PAUSE · DRAG TO SEEK')
     await expect(tooltip).toHaveCSS('opacity', '1')
   }
   await expectGroove(0)

@@ -20,7 +20,6 @@ export function MusicListVinyl() {
   const close = useRef<(() => void) | null>(null)
   const choose = useRef<((link: HTMLAnchorElement, angle: number) => void) | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
-  const [fallback, setFallback] = useState<{ href: string; name: string } | null>(null)
   const choices = selection ? platforms.flatMap(platform => {
     const href = selection.track.links?.[platform.id]
     return href ? [{ ...platform, href }] : []
@@ -28,7 +27,6 @@ export function MusicListVinyl() {
 
   function open(track: MusicListTrack, trigger: HTMLButtonElement) {
     if (active.current) return
-    setFallback(null)
     const sleeve = trigger.closest('article')!.querySelector<HTMLElement>('.ml-sleeve')!
     active.current = { track, trigger, sleeve, record: sleeve.querySelector<HTMLElement>('.ml-record')! }
     setSelection(active.current)
@@ -67,10 +65,8 @@ export function MusicListVinyl() {
     let closing = false
     let inFlight = false
     let rotation: gsap.core.Tween | undefined
-    let reserved: Window | null = null
-    let deadline: number | undefined
-    let selecting = false
-    let nextSelectionAt = 0
+    let hold: number | undefined
+    let highlighted: HTMLAnchorElement | undefined
     const turn = { angle: 0 }
     const shortest = gsap.utils.wrap(-180, 180)
     function paintRotation() {
@@ -80,68 +76,44 @@ export function MusicListVinyl() {
     }
 
     function cancelNavigation() {
-      window.clearTimeout(deadline)
+      window.clearTimeout(hold)
       rotation?.kill()
-      reserved?.close()
-      reserved = null
+      highlighted?.removeAttribute('data-selected')
     }
 
     choose.current = (link, position) => {
-      if (selecting || closing || popup.dataset.phase !== 'open' || performance.now() < nextSelectionAt) return
-      selecting = true
-      setFallback(null)
+      if (closing || popup.dataset.phase !== 'open') return
       const href = link.href
-      const name = link.textContent!.trim()
       const delta = shortest(-position - turn.angle)
       const target = turn.angle + delta
-      try {
-        reserved = window.open('', '_blank')
-        if (reserved) {
-          reserved.opener = null
-          reserved.document.title = 'Opening ' + name
-          reserved.document.body.textContent = 'Opening ' + name + '…'
-          window.focus()
-        }
-      } catch {
-        reserved?.close()
-        reserved = null
-      }
       finishButton.focus({ preventScroll: true })
       platformControls.inert = true
       popup.dataset.phase = 'rotating'
 
-      function finish() {
-        if (!selecting || closing) return
-        selecting = false
-        nextSelectionAt = performance.now() + 500
-        window.clearTimeout(deadline)
-        rotation?.kill()
+      function holdPosition() {
         turn.angle = target
         paintRotation()
-        platformControls.inert = false
-        popup.dataset.phase = 'open'
-        const tab = reserved
-        reserved = null
-        if (tab && !tab.closed) {
-          try {
-            tab.location.replace(href)
-            return
-          } catch {
-            tab.close()
-          }
-        }
-        setFallback({ href, name })
+        highlighted = link
+        link.dataset.selected = ''
+        popup.dataset.phase = 'holding'
+        hold = window.setTimeout(() => {
+          popup.dataset.phase = 'navigating'
+          window.location.assign(href)
+        }, 500)
       }
 
-      if (reduced || Math.abs(delta) < .01) {
-        finish()
+      if (reduced) {
+        holdPosition()
       } else {
-        rotation = gsap.to(turn, { angle: target, duration: .9, ease: 'power2.inOut',
-          onUpdate: paintRotation, onComplete: finish })
-        // Browsers can pause animation frames when the reserved tab takes focus.
-        deadline = window.setTimeout(finish, 1_100)
+        rotation = gsap.to(turn, { angle: target, duration: 1.2, ease: 'power2.inOut',
+          onUpdate: paintRotation, onComplete: holdPosition })
       }
     }
+
+    function restoreAfterBack(event: PageTransitionEvent) {
+      if (event.persisted && popup.dataset.phase === 'navigating') close.current?.()
+    }
+    window.addEventListener('pageshow', restoreAfterBack)
 
     function moveToStage(bounds: DOMRect) {
       const target = discStage.getBoundingClientRect()
@@ -231,6 +203,7 @@ export function MusicListVinyl() {
     }
 
     return () => {
+      window.removeEventListener('pageshow', restoreAfterBack)
       opening.kill()
       returning?.kill()
       cancelNavigation()
@@ -327,7 +300,7 @@ export function MusicListVinyl() {
             const radians = angle * Math.PI / 180
             return <a key={platform.id} className="ml-platform" data-platform={platform.id}
               style={{ left: 50 + 33 * Math.sin(radians) + '%', top: 50 - 33 * Math.cos(radians) + '%' }}
-              href={platform.href} target="_blank" rel="noopener noreferrer"
+              href={platform.href}
               onClick={event => { event.preventDefault(); choose.current?.(event.currentTarget, angle) }}
               onAuxClick={event => {
                 if (event.button !== 1) return
@@ -341,8 +314,7 @@ export function MusicListVinyl() {
         </div>
         <h2 id="vinyl-title" className="ml-caption" dir="auto" lang={selection?.track.language}>{selection?.track.title}</h2>
         <div className="ml-platform-status" aria-live="polite">
-          {fallback ? <a href={fallback.href}>Continue to {fallback.name} in this tab ↗</a> :
-            choices.length === 0 && 'No verified listening links for this track.'}
+          {choices.length === 0 && 'No verified listening links for this track.'}
         </div>
       </div>
     </dialog>

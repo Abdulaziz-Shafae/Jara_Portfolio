@@ -306,6 +306,10 @@ a.ml-story:hover { background: #b91929; }
 .ml-platform[data-platform='anghami'] img { border-radius: 22%; }
 
 a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
+.ml-platform[data-selected] {
+  background: #ffffff24;
+  box-shadow: 0 0 0 1px #ffffff45, 0 0 18px #ffffff20;
+}
 .ml-platforms[inert] .ml-platform { pointer-events: none; }
 
 .ml-platform-status {
@@ -317,7 +321,6 @@ a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
   font-size: clamp(11px, 3vw, 14px);
   text-align: center;
 }
-.ml-platform-status:has(a) { top: calc(100% + 42px); pointer-events: auto; }
 
 .ml-caption {
   position: absolute;

@@ -134,12 +134,11 @@ test('matches the updated catalog and uses each original cover for its circular 
   expect(errors).toEqual([])
 })
 
-test('opens the selected record, follows a verified platform, and returns it to the sleeve', async ({ page, context, isMobile }, info) => {
+test('opens the selected record and returns it to the sleeve', async ({ page, isMobile }, info) => {
   test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-  await context.route(spotify966, route => route.fulfill({ body: 'Verified Spotify destination' }))
   await page.goto('/')
   await page.getByRole('link', { name: 'Interactive Vinyl Platform Popup' }).click()
   await expect(page).toHaveURL(new RegExp(route + '$'))
@@ -193,7 +192,6 @@ test('opens the selected record, follows a verified platform, and returns it to 
   expect(Math.abs(expanded.x + expanded.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(14)
   const youtube = dialog.getByRole('link', { name: 'YouTube' })
   await expect(youtube).toHaveAttribute('href', official966)
-  await expect(youtube).toHaveAttribute('target', '_blank')
   const spotify = dialog.getByRole('link', { name: 'Spotify' })
   await expect(spotify).toHaveAttribute('href', spotify966)
   await expect(dialog.getByRole('link')).toHaveCount(2)
@@ -207,26 +205,6 @@ test('opens the selected record, follows a verified platform, and returns it to 
   }
   expect(await page.evaluate(() => scrollY)).toBe(offset)
   await page.screenshot({ path: info.outputPath('vinyl-popup.png') })
-  const newTab = context.waitForEvent('page')
-  const elapsed = Date.now()
-  if (isMobile) await spotify.tap()
-  else await spotify.click()
-  const destination = await newTab
-  expect(destination.url()).toBe('about:blank')
-  await expect(dialog).toHaveAttribute('data-phase', 'rotating')
-  await dialog.locator('[data-platform="spotify"]').evaluate(link => {
-    for (let i = 0; i < 3; i++) (link as HTMLAnchorElement).click()
-  })
-  await expect(destination).toHaveURL(spotify966)
-  expect(Date.now() - elapsed).toBeGreaterThanOrEqual(750)
-  expect(context.pages()).toHaveLength(2)
-  await expect(dialog.locator('.ml-label')).toHaveCSS('rotate', '-180deg')
-  await expect(spotify).toHaveCSS('rotate', '180deg')
-  const selected = (await spotify.boundingBox())!
-  expect(selected.x + selected.width / 2).toBeCloseTo(expanded.x + expanded.width / 2, 0)
-  expect(selected.y + selected.height / 2).toBeCloseTo(expanded.y + expanded.height * .17, 0)
-  await destination.close()
-  await page.screenshot({ path: info.outputPath('vinyl-rotated.png') })
   const closing = await sampleArtwork()
   await dialog.getByRole('button', { name: 'Close platform selection' }).click()
   await expect(dialog).toBeHidden()
@@ -310,9 +288,80 @@ test('opens from the exposed vinyl with pointer or touch and restores its focus'
   await expect(dialog).toHaveAttribute('data-phase', 'open')
 })
 
-test('supports blocked tabs and reduced-motion keyboard platform selection', async ({ page, context }) => {
+test('keeps the complete rotation and 500ms highlight visible before same-tab navigation', async ({ page, context, isMobile }) => {
+  await page.goto(route)
+  const row = page.getByRole('article', { name: '966', exact: true }).first()
+  const play = row.getByRole('button', { name: 'Play', exact: true })
+  if (isMobile) await play.tap()
+  else await play.click()
+  const dialog = page.getByRole('dialog', { name: '966' })
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  const spotify = dialog.locator('[data-platform="spotify"]')
+  type Trace = { started: number; holding: number; foreground: boolean; angle: number; counter: number;
+    intermediate: number[]; atTop: boolean; highlighted: boolean }
+  let observed: Trace | undefined
+  await page.exposeFunction('recordHold', (trace: Trace) => { observed = trace })
+  await spotify.evaluate(link => {
+    const dialog = link.closest('dialog')!
+    const label = dialog.querySelector('.ml-label')!
+    const trace = { started: 0, holding: 0, foreground: true, angle: 0, counter: 0,
+      intermediate: [] as number[], atTop: false, highlighted: false }
+    link.addEventListener('click', () => { trace.started = Date.now() }, { capture: true, once: true })
+    const changes = new MutationObserver(() => {
+      if (dialog.dataset.phase === 'holding') {
+        trace.holding = Date.now()
+        trace.angle = parseFloat(getComputedStyle(label).rotate)
+        trace.counter = parseFloat(getComputedStyle(link).rotate)
+        const bounds = link.getBoundingClientRect()
+        const stage = dialog.querySelector('.ml-disc-stage')!.getBoundingClientRect()
+        trace.atTop = Math.abs(bounds.x + bounds.width / 2 - (stage.x + stage.width / 2)) < 1 &&
+          Math.abs(bounds.y + bounds.height / 2 - (stage.y + stage.height * .17)) < 1
+        trace.highlighted = link.hasAttribute('data-selected') && getComputedStyle(link).boxShadow !== 'none'
+        void (window as unknown as { recordHold: (value: typeof trace) => Promise<void> }).recordHold(trace)
+        changes.disconnect()
+      }
+    })
+    changes.observe(dialog, { attributes: true, attributeFilter: ['data-phase'] })
+    function sample() {
+      if (trace.started) trace.foreground &&= document.visibilityState === 'visible'
+      if (dialog.dataset.phase === 'rotating') {
+        const angle = parseFloat(getComputedStyle(label).rotate)
+        const counter = parseFloat(getComputedStyle(link).rotate)
+        if (angle < -1 && angle > -179 && Math.abs(angle + counter) < .1) trace.intermediate.push(angle)
+      }
+      if (!trace.holding) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  const newPages: string[] = []
+  context.on('page', popup => newPages.push(popup.url()))
+  let requests = 0
+  let requestedAt = 0
+  await context.route(spotify966, async route => {
+    requests++
+    requestedAt = Date.now()
+    await route.fulfill({ body: 'Verified Spotify destination' })
+  })
+  if (isMobile) await spotify.tap()
+  else await spotify.click()
+  await expect(dialog).toHaveAttribute('data-phase', 'rotating')
+  await spotify.evaluate(link => { for (let i = 0; i < 3; i++) (link as HTMLAnchorElement).click() })
+  await expect(dialog).toHaveAttribute('data-phase', 'holding')
+  expect(page.url()).toContain(route)
+  expect(requests).toBe(0)
+  await expect(spotify).toHaveAttribute('data-selected', '')
+  await expect(page).toHaveURL(spotify966)
+  expect(requests).toBe(1)
+  expect(newPages).toEqual([])
+  expect(observed).toMatchObject({ foreground: true, angle: -180, counter: 180, atTop: true, highlighted: true })
+  expect(observed!.intermediate.length).toBeGreaterThan(2)
+  expect(observed!.holding - observed!.started).toBeGreaterThanOrEqual(1150)
+  expect(requestedAt - observed!.holding).toBeGreaterThanOrEqual(495)
+  expect(requestedAt - observed!.started).toBeGreaterThanOrEqual(1650)
+})
+
+test('reduced motion skips rotation but holds the highlighted platform before navigating', async ({ page, context }) => {
   await context.route(spotify966, route => route.fulfill({ body: 'Verified destination' }))
-  await page.addInitScript(() => { window.open = () => null })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(route)
   const row = page.getByRole('article', { name: '966', exact: true }).first()
@@ -320,29 +369,35 @@ test('supports blocked tabs and reduced-motion keyboard platform selection', asy
   const dialog = page.getByRole('dialog', { name: '966' })
   await expect(dialog).toHaveAttribute('data-phase', 'open')
   await dialog.getByRole('link', { name: 'Spotify' }).press('Enter')
-  const fallback = dialog.getByRole('link', { name: 'Continue to Spotify in this tab' })
-  await expect(fallback).toBeVisible({ timeout: 500 })
+  await expect(dialog).toHaveAttribute('data-phase', 'holding', { timeout: 400 })
   await expect(dialog.locator('.ml-label')).toHaveCSS('rotate', '-180deg')
-  await expect(fallback).toHaveAttribute('href', spotify966)
-  await fallback.press('Enter')
   await expect(page).toHaveURL(spotify966)
+  expect(context.pages()).toHaveLength(1)
 })
 
-test('cancels reserved navigation when the rotating popup is dismissed', async ({ page, context }) => {
-  await context.route(spotify966, route => route.fulfill({ body: 'Verified destination' }))
-  await page.goto(route)
-  const row = page.getByRole('article', { name: '966', exact: true }).first()
-  const play = row.getByRole('button', { name: 'Play', exact: true })
-  await play.press('Enter')
-  const dialog = page.getByRole('dialog', { name: '966' })
-  await expect(dialog).toHaveAttribute('data-phase', 'open')
-  const reserved = context.waitForEvent('page')
-  await dialog.getByRole('link', { name: 'Spotify' }).press('Enter')
-  const tab = await reserved
-  await expect(dialog).toHaveAttribute('data-phase', 'rotating')
-  await page.keyboard.press('Escape')
-  await expect.poll(() => tab.isClosed()).toBe(true)
-  await expect(dialog).toBeHidden()
-  await expect(play).toBeFocused()
-  await expect(row.locator('.ml-label')).toHaveCSS('rotate', 'none')
-})
+for (const phase of ['rotating', 'holding']) {
+  test(`dismissal during ${phase} cancels navigation`, async ({ page, context }) => {
+    const requests: string[] = []
+    await context.route(spotify966, route => {
+      requests.push(route.request().url())
+      return route.fulfill({ body: 'Verified destination' })
+    })
+    await page.goto(route)
+    const row = page.getByRole('article', { name: '966', exact: true }).first()
+    const play = row.getByRole('button', { name: 'Play', exact: true })
+    await play.press('Enter')
+    const dialog = page.getByRole('dialog', { name: '966' })
+    await expect(dialog).toHaveAttribute('data-phase', 'open')
+    await dialog.getByRole('link', { name: 'Spotify' }).press('Enter')
+    await expect(dialog).toHaveAttribute('data-phase', phase)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(play).toBeFocused()
+    await expect(row.locator('.ml-label')).toHaveCSS('rotate', 'none')
+    // Allow any uncanceled navigation callback to fire.
+    await page.waitForTimeout(phase === 'rotating' ? 700 : 0)
+    expect(requests).toEqual([])
+    expect(context.pages()).toHaveLength(1)
+    await expect(page).toHaveURL(new RegExp(route + '$'))
+  })
+}

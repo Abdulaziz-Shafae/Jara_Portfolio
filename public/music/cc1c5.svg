@@ -1,0 +1,25 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="53.002" height="360.813" viewBox="0 0 53.002 360.813" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Tonearm" filter="url(#filter0_d_0_85)">
+<path id="Vector" d="M36.817 0H26.027C21.8556 0 18.474 2.91557 18.474 6.5121V26.9787C18.474 30.5752 21.8556 33.4908 26.027 33.4908H36.817C40.9884 33.4908 44.37 30.5752 44.37 26.9787V6.5121C44.37 2.91557 40.9884 0 36.817 0Z" fill="#0A0A0A"/>
+<path id="Vector_2" d="M31.422 58.6089C36.7852 58.6089 41.133 54.8603 41.133 50.2362C41.133 45.6121 36.7852 41.8635 31.422 41.8635C26.0588 41.8635 21.711 45.6121 21.711 50.2362C21.711 54.8603 26.0588 58.6089 31.422 58.6089Z" fill="#E3E3E3" stroke-width="3" stroke="#0A0A0A"/>
+<path id="Vector_3" d="M31.422 55.818V293.975L21.711 316.302" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke="url(#paint0_linear_0_85)"/>
+<path id="Vector_4" d="M12 310.72L35.738 306.069L38.975 336.769L15.237 341.42L12 310.72Z" fill="#0A0A0A"/>
+<path id="Vector_5" d="M30.3183 330.603L19.6333 331.898C18.4531 332.041 17.6308 332.981 17.7967 333.999L19.2983 343.211C19.4642 344.229 20.5554 344.938 21.7357 344.795L32.4207 343.5C33.6009 343.357 34.4232 342.416 34.2573 341.399L32.7557 332.186C32.5898 331.169 31.4986 330.46 30.3183 330.603Z" fill="#E52336"/>
+</g>
+<defs>
+<filter id="filter0_d_0_85" x="-2.158" y="0" width="55.16" height="369.514" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="-6" dy="10"/>
+<feGaussianBlur stdDeviation="3"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.35 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_85"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_85" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_85" x1="21.711" y1="55.818" x2="31.422" y2="55.818" gradientUnits="userSpaceOnUse">
+<stop stop-color="#8F8F8F"/>
+<stop offset="0.45" stop-color="white"/>
+<stop offset="1" stop-color="#A9A9A9"/>
+</linearGradient>
+</defs>
+</svg>

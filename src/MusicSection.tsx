@@ -1,0 +1,349 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { Playback } from './audio'
+import { Controls } from './Controls'
+import { Turntable } from './Turntable'
+import { asset, tracks } from './tracks'
+
+const config = { rpm: 100 / 3, returnTime: 0.52, loadTime: 0.57, ease: 'power2.inOut' }
+const firstTrack = 2
+const restAngle = -29
+type Mode = 'idle' | 'playing' | 'paused' | 'stopped' | 'switching' | 'ejected'
+type Point = { x: number; y: number; width: number }
+type Flight = { track: number; from: number; to: number; progress: number }
+const deckPosition = -1
+
+const crateGrooves = [
+  ['62fe2.svg', 29.724],
+  ['78f93.svg', 28.474],
+  ['ca30d.svg', 27.226],
+  ['807f5.svg', 25.974],
+  ['2640c.svg', 24.725],
+  ['f5bff.svg', 23.477],
+  ['fbfa0.svg', 22.225],
+  ['4eaae.svg', 20.974],
+  ['8d464.svg', 19.724],
+  ['6440c.svg', 18.475],
+  ['811b3.svg', 17.227],
+  ['634aa.svg', 15.973],
+  ['d756f.svg', 14.727],
+  ['03799.svg', 13.475],
+  ['e3779.svg', 12.223],
+  ['d8a01.svg', 10.979],
+  ['0f208.svg', 9.728],
+  ['52b4a.svg', 8.478],
+  ['b9fe9.svg', 7.228],
+  ['bd891.svg', 5.979],
+  ['f2e6a.svg', 4.721],
+  ['d0e43.svg', 3.473],
+  ['26853.svg', 2.224],
+  ['f2475.svg', 23.75],
+  ['ff26b.svg', 14.252],
+  ['230dc.svg', 2.152],
+  ['afa6f.svg', -0.005],
+] as const
+
+function RecordFace({ index }: { index: number }) {
+  return <div className="record-face">
+    <div className="crate-face">
+      <img src={asset('29026.svg')} alt="" style={{ inset: 0, width: '100%' }} />
+      {crateGrooves.map(([file, inset]) => <img key={file} src={asset(file)} alt=""
+        style={{ inset: inset + '%', width: 100 - 2 * inset + '%' }} />)}
+      <img src={asset('57974.svg')} alt="" style={{ left: '50%', top: '8%', width: '43%', height: '42%' }} />
+      <img src={asset('4b2a5.svg')} alt="" style={{ left: '7%', top: '50%', width: '43%', height: '42%' }} />
+    </div>
+    <div className="deck-face">
+      {[
+        ['04b55.svg', 0], ['b015e.svg', 2], ['a980b.svg', 14],
+        ['03397.svg', 23.5], ['2acf1.svg', 32.5], ['2d65b.png', 0],
+      ].map(([file, inset]) => <img key={file} src={asset(String(file))} alt=""
+        style={{ inset: inset + '%', width: 100 - Number(inset) * 2 + '%' }} />)}
+    </div>
+    <img className="record-art" src={asset(tracks[index].artwork)} alt="" />
+    <img className="spindle" src={asset('d9cbf.svg')} alt="" />
+  </div>
+}
+
+export function MusicSection() {
+  const section = useRef<HTMLElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const platter = useRef<HTMLDivElement>(null)
+  const arm = useRef<HTMLButtonElement>(null)
+  const slots = useRef<(HTMLSpanElement | null)[]>([])
+  const discs = useRef<(HTMLDivElement | null)[]>([])
+  const controller = useRef<{ toggle: () => void; stop: () => void; select: (index: number | null) => void;
+    step: (delta: number) => void; seek: (time: number) => void; setVolume: (volume: number) => void }>(null)
+  const [track, setTrack] = useState<number | null>(firstTrack)
+  const [mode, setMode] = useState<Mode>('idle')
+  const [busy, setBusy] = useState(false)
+  const [volume, setVolume] = useState(0.8)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(tracks[firstTrack].duration)
+  const [visible, setVisible] = useState(false)
+  const [status, setStatus] = useState('')
+
+  useLayoutEffect(() => {
+    const player = new Playback()
+    player.load(tracks[firstTrack])
+    player.setVolume(0.8)
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const motor = { speed: 0 }
+    let selected: number | null = firstTrack
+    let lastSelected = firstTrack
+    let state: Mode = 'idle'
+    let locked = false
+    let inView = false
+    let disposed = false
+    let angle = 0
+    let flight: Flight | null = null
+    let points: Point[] = []
+    let deck: Point
+    let timeline: gsap.core.Timeline | undefined
+    let motorTween: gsap.core.Tween | undefined
+    const armElement = arm.current!
+    gsap.set(armElement, { rotation: restAngle })
+
+    function measure() {
+      const base = stage.current!.getBoundingClientRect()
+      function point(element: Element): Point {
+        const rect = element.getBoundingClientRect()
+        return { x: rect.left - base.left + rect.width / 2, y: rect.top - base.top + rect.height / 2, width: rect.width }
+      }
+      deck = point(platter.current!)
+      points = slots.current.map(element => point(element!))
+      paintLayout()
+    }
+
+    function paintLayout() {
+      discs.current.forEach((_, index) => paintDisc(index))
+    }
+
+    function paintDisc(index: number) {
+        const disc = discs.current[index]
+        if (!disc) return
+        const active = flight?.track === index ? flight : null
+        const mounted = selected === index
+        const position = mounted ? deck : points[index]
+        let { x, y, width } = position
+        if (active) {
+          const from = active.from === deckPosition ? deck : points[active.from]
+          const to = active.to === deckPosition ? deck : points[active.to]
+          const progress = active.progress
+          x = gsap.utils.interpolate(from.x, to.x, progress)
+          y = gsap.utils.interpolate(from.y, to.y, progress) - Math.sin(progress * Math.PI) * Math.min(54, deck.width * 0.16)
+          width = gsap.utils.interpolate(from.width, to.width, progress)
+        }
+        disc.style.transform = 'translate3d(' + (x - width / 2) + 'px,' + (y - width / 2) + 'px,0) scale(' + width / 332 + ')'
+        disc.dataset.position = active ? 'flight' : mounted ? 'deck' : 'crate'
+        disc.style.setProperty('--deck-mix', String(active ? active.to === deckPosition ? active.progress : 1 - active.progress : Number(mounted)))
+        disc.firstElementChild!.setAttribute('style', 'transform: rotate(' + (mounted || active ? angle : 0) + 'deg)')
+    }
+
+    function spin(_time: number, delta: number) {
+      if (!inView || motion.matches || selected === null || motor.speed === 0) return
+      angle = (angle + Math.min(delta, 50) * motor.speed * 0.006) % 360
+      const face = discs.current[selected]?.firstElementChild as HTMLElement | null
+      if (face) face.style.transform = 'rotate(' + angle + 'deg)'
+    }
+
+    function setMotor(speed: number, seconds: number) {
+      motorTween?.kill()
+      motorTween = gsap.to(motor, { speed, duration: motion.matches ? 0 : seconds, ease: 'power2.out' })
+    }
+
+    function changeMode(next: Mode) {
+      state = next
+      setMode(next)
+    }
+
+    function finish() {
+      locked = false
+      setBusy(false)
+    }
+
+    function begin() {
+      locked = true
+      setBusy(true)
+      setStatus('')
+      timeline = gsap.timeline()
+      return timeline
+    }
+
+    function moveArm(sequence: gsap.core.Timeline, rotation: number, at: number) {
+      const time = motion.matches ? 0 : 1
+      sequence.to(armElement, { scale: 1.025, duration: 0.07 * time }, at)
+        .to(armElement, { rotation, duration: 0.23 * time, ease: config.ease }, at + 0.07 * time)
+        .to(armElement, { scale: 1, duration: 0.1 * time }, at + 0.30 * time)
+    }
+
+    async function startPlayback() {
+      try {
+        await player.play()
+        if (!disposed) changeMode('playing')
+      } catch {
+        if (!disposed) {
+          gsap.to(armElement, { rotation: restAngle, duration: motion.matches ? 0 : 0.28 })
+          changeMode('paused')
+          setStatus('Audio could not start. Press Play to try again.')
+        }
+      } finally {
+        if (!disposed) finish()
+      }
+    }
+
+    function halt(stop: boolean) {
+      if (selected === null || locked) return
+      const sequence = begin()
+      player.pause()
+      if (stop) {
+        player.seek(0)
+        setCurrentTime(0)
+        setMotor(0, 0.55)
+      }
+      changeMode(stop ? 'stopped' : 'paused')
+      moveArm(sequence, restAngle, 0)
+      sequence.call(finish)
+    }
+
+    function toggle() {
+      if (selected === null || locked) return
+      if (state === 'playing') {
+        halt(false)
+        return
+      }
+      const sequence = begin()
+      setMotor(config.rpm, 0.44)
+      moveArm(sequence, 0, 0)
+      sequence.call(() => { void startPlayback() })
+    }
+
+    function select(next: number | null) {
+      if (locked || next === selected) return
+      const sequence = begin()
+      const previous = selected
+      const time = motion.matches ? 0 : 1
+      player.pause()
+      changeMode('switching')
+      setMotor(0, 0.36)
+      moveArm(sequence, restAngle, 0)
+
+      function transfer(index: number, from: number, to: number, seconds: number, at: number) {
+        const path = { track: index, from, to, progress: 0 }
+        sequence.call(() => { flight = path; paintLayout() }, [], at)
+          .to(path, { progress: 1, duration: seconds * time, ease: config.ease, onUpdate: () => paintDisc(index) }, at)
+          .call(() => {
+            flight = null
+            selected = to === deckPosition ? index : null
+            paintLayout()
+            setTrack(selected)
+          }, [], at + seconds * time)
+      }
+
+      const outgoingAt = 0.4 * time
+      const incomingAt = outgoingAt + (previous === null ? 0 : config.returnTime * time)
+      if (previous !== null) transfer(previous, deckPosition, previous, config.returnTime, outgoingAt)
+      if (next === null) {
+        sequence.call(() => {
+          player.load(null)
+          setCurrentTime(0)
+          setDuration(0)
+          changeMode('ejected')
+          finish()
+        })
+        return
+      }
+      sequence.call(() => { angle = 0 }, [], incomingAt)
+      transfer(next, next, deckPosition, config.loadTime, incomingAt)
+      const needleAt = incomingAt + config.loadTime * time
+      sequence.call(() => {
+        lastSelected = next
+        player.load(tracks[next])
+        setCurrentTime(0)
+        setDuration(player.duration)
+        setMotor(config.rpm, 0.42)
+      }, [], needleAt)
+      moveArm(sequence, 0, needleAt)
+      sequence.call(() => { void startPlayback() })
+    }
+
+    controller.current = {
+      toggle, stop: () => halt(true), select,
+      step: delta => select((lastSelected + delta + tracks.length) % tracks.length),
+      seek: time => { player.seek(time); setCurrentTime(player.time) },
+      setVolume: value => { player.setVolume(value); setVolume(value) },
+    }
+
+    measure()
+    const resize = new ResizeObserver(measure)
+    resize.observe(stage.current!)
+    resize.observe(platter.current!)
+    const visibility = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      setVisible(inView)
+      if (inView) {
+        gsap.ticker.add(spin)
+        if (state === 'idle') setMotor(config.rpm, 0.38)
+      } else {
+        gsap.ticker.remove(spin)
+      }
+    })
+    visibility.observe(section.current!)
+    const clock = window.setInterval(() => {
+      if (state === 'playing') {
+        setCurrentTime(player.time)
+        setDuration(player.duration)
+        if (player.time >= player.duration) halt(false)
+      }
+    }, 120)
+
+    return () => {
+      disposed = true
+      controller.current = null
+      player.load(null)
+      timeline?.kill()
+      motorTween?.kill()
+      gsap.killTweensOf(armElement)
+      gsap.ticker.remove(spin)
+      clearInterval(clock)
+      resize.disconnect()
+      visibility.disconnect()
+    }
+  }, [])
+
+  const playing = mode === 'playing'
+  const updateVolume = (value: number) => controller.current?.setVolume(value)
+  return <main>
+    <section className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title">
+      <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr /></div>
+      <header className="title">
+        <h1 id="music-title">MUSIC</h1>
+        <p>Produced and creative-directed by Jara.</p>
+      </header>
+      <div className="stage" ref={stage}>
+        <div className="left-column">
+          <Turntable platter={platter} arm={arm} playing={playing} busy={busy} detached={track === null}
+            volume={volume} setVolume={updateVolume} onToggle={() => controller.current?.toggle()} onStop={() => controller.current?.stop()} />
+          <Controls track={track === null ? null : tracks[track]} currentTime={currentTime} duration={duration}
+            volume={volume} playing={playing} busy={busy} status={status}
+            onToggle={() => controller.current?.toggle()} onStep={step => controller.current?.step(step)}
+            onEject={() => controller.current?.select(null)} onSeek={time => controller.current?.seek(time)} setVolume={updateVolume} />
+        </div>
+        <section className="crate" aria-label="Record collection">
+          <h2>THE CRATE <span>· 06 RECORDS</span></h2>
+          <div className="slots">
+            {tracks.map((item, index) => <button className="slot" key={item.title}
+              data-empty={track === index} disabled={busy || track === index}
+              aria-label={track === index ? item.title + ' on turntable' : 'Play ' + item.title}
+              onClick={() => controller.current?.select(index)}>
+              <span className="slot-circle" ref={element => { slots.current[index] = element }} />
+              <span dir="auto">{item.title}</span>
+            </button>)}
+          </div>
+        </section>
+        {tracks.map((item, index) => <div className="disc" key={item.title} data-track={item.title}
+          ref={element => { discs.current[index] = element }} aria-hidden="true"><RecordFace index={index} /></div>)}
+      </div>
+    </section>
+    <footer className="footer"><a href="/">← POC index</a></footer>
+  </main>
+}

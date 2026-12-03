@@ -32,6 +32,7 @@ test('renders the original Fashion assets and lights only the local tattoo patte
   })
   expect(alpha).toBe(26)
   await expect(strokes).toHaveCSS('mask-image', /41c1a\.png/)
+  await expect(glow).toHaveCSS('mask-image', /radial-gradient\((?:circle )?130px/)
   await expect(page.getByRole('button', { name: 'Silver White' })).toHaveAttribute('aria-pressed', 'true')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const idle = await page.screenshot({ path: 'test-results/tattoo-' + info.project.name + '-original.png', fullPage: true })
@@ -82,7 +83,7 @@ test('renders the original Fashion assets and lights only the local tattoo patte
         const distance = Math.hypot(x - center.x, y - center.y)
         if (distance < 80 && delta > 10) lit++
         if (distance < 80 && delta === 0) dark++
-        if (distance > 184 && delta > 2) outside++
+        if (distance > 134 && delta > 2) outside++
       }
     }
     return { lit, dark, outside }

@@ -14,7 +14,7 @@ interface Props {
   sourceOpacity?: number
 }
 
-export function TattooGlow({ surface, image, color, radius = 180, intensity = 0.85,
+export function TattooGlow({ surface, image, color, radius = 130, intensity = 0.85,
   fadeOutMs = 400, trackingMs = 38, diffusion = 3, sourceOpacity = 1 }: Props) {
   const layer = useRef<HTMLDivElement>(null)
   const alphaFilter = useId()

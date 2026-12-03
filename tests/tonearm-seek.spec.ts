@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test'
 
 test('seeks both ways through the playable grooves and restores transport state', async ({ page }, info) => {
+  test.setTimeout(60000)
   await page.goto('/poc/vinyl-player')
   const music = page.locator('.music')
   const arm = page.locator('.tonearm')
   const grip = arm.locator('img')
   const progress = page.getByRole('slider', { name: 'Playback progress' })
   const deckFrame = page.locator('.deck')
+  const face = page.locator('.disc[data-position=deck] .record-face')
+  const stop = page.locator('.stop')
+  const led = page.locator('.deck-led')
+  const sheen = page.locator('.record-sheen')
   const mobile = info.project.name === 'mobile'
   const cdp = mobile ? await page.context().newCDPSession(page) : null
   async function gripPoint() {
@@ -33,13 +38,32 @@ test('seeks both ways through the playable grooves and restores transport state'
       Math.acos((length ** 2 + distance ** 2 - radius ** 2) / (2 * length * distance))
   }
 
-  async function drag(fraction: number, wasPlaying = false) {
+  const rest = -29 * Math.PI / 180
+  const parkedOutside = rest + .09
+  const stylusRadius = (angle: number) => Math.hypot(
+    needle.x * Math.cos(angle) - needle.y * Math.sin(angle) - spindle.x,
+    needle.x * Math.sin(angle) + needle.y * Math.cos(angle) - spindle.y,
+  )
+  async function expectSpinning() {
+    const rate = await face.evaluate(async element => {
+      const angle = () => Number((element as HTMLElement).style.transform.match(/rotate\(([^d]+)/)?.[1])
+      const first = angle()
+      const start = performance.now()
+      await new Promise(resolve => setTimeout(resolve, 220))
+      return (((angle() - first) + 360) % 360) * 1000 / (performance.now() - start)
+    })
+    expect(rate).toBeGreaterThan(130)
+    expect(rate).toBeLessThan(260)
+  }
+
+  async function drag(fraction: number | null, wasPlaying = false, keepSpinning = false) {
     await deckFrame.scrollIntoViewIfNeeded()
     const deck = (await deckFrame.boundingBox())!
     const from = await gripPoint()
     const x = (from.x - deck.x) * 664 / deck.width - pivot.x
     const y = (from.y - deck.y) * 451 / deck.height - pivot.y
-    const delta = radians(fraction) - await rotation() + (fraction === 0 ? -.025 : fraction === 1 ? .025 : 0)
+    const target = fraction === null ? parkedOutside : radians(fraction)
+    const delta = target - await rotation() + (fraction === 0 ? .004 : fraction === 1 ? .025 : 0)
     const destination = (movement: number) => ({
       x: deck.x + (pivot.x + x * Math.cos(movement) - y * Math.sin(movement)) * deck.width / 664,
       y: deck.y + (pivot.y + x * Math.sin(movement) + y * Math.cos(movement)) * deck.height / 451,
@@ -59,23 +83,70 @@ test('seeks both ways through the playable grooves and restores transport state'
     }
     await expect(arm).toHaveAttribute('data-dragging', 'true')
     await expect(music).toHaveAttribute('data-mode', 'paused')
-    await expect.poll(async () => Math.abs(await rotation() - radians(fraction))).toBeLessThan(.012)
-    await expect.poll(async () => Math.abs(Number(await progress.inputValue()) - 180 * fraction)).toBeLessThan(3)
-    const stamp = await progress.getAttribute('aria-valuetext')
-    const [minutes, seconds] = stamp!.split(':').map(Number)
-    expect(Math.abs(minutes * 60 + seconds - 180 * fraction)).toBeLessThan(4)
+    await expect.poll(async () => Math.abs(await rotation() - target)).toBeLessThan(.012)
+    if (fraction !== null) {
+      await expect.poll(async () => Math.abs(Number(await progress.inputValue()) - 180 * fraction)).toBeLessThan(fraction === 0 ? 5 : 3)
+      const stamp = await progress.getAttribute('aria-valuetext')
+      const [minutes, seconds] = stamp!.split(':').map(Number)
+      expect(Math.abs(minutes * 60 + seconds - 180 * fraction)).toBeLessThan(5)
+    } else {
+      expect(stylusRadius(await rotation())).toBeGreaterThan(331.08 / 2)
+    }
+    const heldTime = await progress.inputValue()
+    if (keepSpinning) await expectSpinning()
+    if (fraction === null) await expect(progress).toHaveValue(heldTime)
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     else await page.mouse.up()
     await expect(arm).not.toHaveAttribute('data-dragging')
-    await expect(music).toHaveAttribute('data-mode', wasPlaying ? 'playing' : 'paused')
+    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : wasPlaying ? 'playing' : 'paused')
+    if (fraction === null) {
+      await expect.poll(rotation).toBeCloseTo(rest, 3)
+      await expect(progress).toHaveValue(heldTime)
+    }
   }
 
   for (const fraction of [0, .25, .5, .75, 1, .5]) await drag(fraction)
   await clickArm()
   await expect(music).toHaveAttribute('data-mode', 'playing')
-  await drag(.25, true)
+  await drag(.25, true, true)
   const resumedAt = Number(await progress.inputValue())
   await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(resumedAt + .2)
-  await clickArm()
-  await expect(music).toHaveAttribute('data-mode', 'paused')
+  const reflectionBox = await sheen.boundingBox()
+  await drag(null, true, true)
+  await expect(stop).toHaveText('START')
+  await expect(led).toHaveAttribute('data-lit', 'false')
+  await expectSpinning()
+  expect(await sheen.boundingBox()).toEqual(reflectionBox)
+  await expect(sheen).toHaveCSS('transform', 'none')
+  const recordBox = (await page.locator('.disc[data-position=deck]').boundingBox())!
+  for (const coordinate of ['x', 'y', 'width', 'height'] as const) {
+    expect(reflectionBox![coordinate]).toBeCloseTo(recordBox[coordinate], 0)
+  }
+  await page.screenshot({ path: 'test-results/reflection-' + info.project.name + '.png', fullPage: true })
+
+  await drag(.75, false, true)
+  await expect(stop).toHaveText('START')
+  await stop.click()
+  await expect(stop).toHaveText('STOP')
+  await expect(led).toHaveAttribute('data-lit', 'true')
+  await stop.click()
+  await expect(music).toHaveAttribute('data-mode', 'stopped')
+  await expect(led).toHaveAttribute('data-lit', 'false')
+  await expect(progress).toHaveValue('0')
+  await expect.poll(rotation).toBeCloseTo(rest, 3)
+  await page.waitForTimeout(250)
+  const stopped = await face.getAttribute('style')
+  await page.waitForTimeout(220)
+  await expect(face).toHaveAttribute('style', stopped!)
+
+  await page.getByRole('button', { name: 'Play Lowkey' }).click()
+  await expect(page.locator('.disc[data-position=flight]')).toHaveCount(1)
+  await expect(sheen).toBeHidden()
+  await expect(page.locator('[data-track=Lowkey]')).toHaveAttribute('data-position', 'deck')
+  await expect(sheen).toBeVisible()
+  await expect(sheen).toHaveCount(1)
+  await expect(stop).toHaveText('STOP')
+  await page.getByRole('button', { name: 'Eject' }).click()
+  await expect(music).toHaveAttribute('data-mode', 'ejected')
+  await expect(sheen).toBeHidden()
 })

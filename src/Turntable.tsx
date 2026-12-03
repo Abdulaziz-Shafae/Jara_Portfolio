@@ -25,6 +25,7 @@ const centerDistance = Math.hypot(centerX, centerY)
 const centerBearing = Math.atan2(centerY, centerX)
 const outerGroove = record.diameter * 0.48
 const innerGroove = record.diameter * 0.285
+export const restAngle = -29
 
 export function grooveAngle(currentTime: number, duration: number) {
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
@@ -34,7 +35,7 @@ export function grooveAngle(currentTime: number, duration: number) {
 }
 
 function grooveProgress(rotation: number) {
-  if (rotation <= grooveAngle(0, 1)) return 0
+  if (rotation < grooveAngle(0, 1)) return null
   if (rotation >= grooveAngle(1, 1)) return 1
   const offset = stylusBearing + rotation * Math.PI / 180 - centerBearing
   const radius = Math.hypot(centerDistance - armLength * Math.cos(offset), armLength * Math.sin(offset))
@@ -57,7 +58,7 @@ interface Props {
   onToggle: () => void
   onStartStop: () => void
   onSeekStart: () => boolean
-  onSeekMove: (progress: number) => void
+  onSeekMove: (rotation: number, progress: number | null) => void
   onSeekEnd: () => void
 }
 
@@ -94,8 +95,9 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
       event.currentTarget.dataset.dragging = 'true'
     }
     const delta = bearing(event) - active.bearing
-    const rotation = active.rotation + Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI
-    onSeekMove(grooveProgress(rotation))
+    const rawAngle = active.rotation + Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI
+    const rotation = Math.max(restAngle, Math.min(grooveAngle(1, 1), rawAngle))
+    onSeekMove(rotation, grooveProgress(rotation))
   }
 
   function end(event: PointerEvent<HTMLButtonElement>) {
@@ -115,7 +117,10 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
     <div className="lip"><i /> JARA · SOUND SYSTEM</div>
     {layers.map(([file, x, y, w, h]) =>
       <img key={file} className="layer" style={box(x, y, w, h)} src={asset(file)} alt="" />)}
-    <div className="layer" ref={platter} style={box(record.x, record.y, record.diameter, record.diameter)} />
+    <div className="platter-overlay layer" ref={platter} style={box(record.x, record.y, record.diameter, record.diameter)} aria-hidden="true">
+      <img className="record-sheen" src={asset('2d65b.png')} alt="" />
+      <img className="spindle" src={asset('d9cbf.svg')} alt="" />
+    </div>
     <div className="arm-rest layer" style={box(483.5, 356.69, 29, 22)} />
     <div className="deck-led layer" style={box(583.46, 94.39, 15, 15)} data-lit={playing} aria-hidden="true">
       <svg viewBox="0 0 19 19">

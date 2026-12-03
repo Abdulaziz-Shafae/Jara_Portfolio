@@ -2,13 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { Playback } from './audio'
 import { Controls } from './Controls'
-import { grooveAngle, Turntable } from './Turntable'
+import { grooveAngle, restAngle, Turntable } from './Turntable'
 import { asset, tracks } from './tracks'
 
 const config = { rpm: 100 / 3, returnTime: 0.52, loadTime: 0.57, ease: 'power2.inOut' }
 const firstTrack = 2
-const restAngle = -29
-type Mode = 'idle' | 'playing' | 'paused' | 'stopped' | 'switching' | 'ejected'
+type Mode = 'idle' | 'playing' | 'paused' | 'parked' | 'stopped' | 'switching' | 'ejected'
 type Point = { x: number; y: number; width: number }
 type Flight = { track: number; from: number; to: number; progress: number }
 const deckPosition = -1
@@ -55,14 +54,13 @@ function RecordFace({ index }: { index: number }) {
     <div className="deck-face">
       {[
         ['04b55.svg', 0], ['b015e.svg', 2], ['a980b.svg', 14],
-        ['03397.svg', 23.5], ['2acf1.svg', 32.5], ['2d65b.png', 0],
+        ['03397.svg', 23.5], ['2acf1.svg', 32.5],
       ].map(([file, inset]) => <img key={file} src={asset(String(file))} alt=""
         style={{ inset: inset + '%', width: 100 - Number(inset) * 2 + '%' }} />)}
     </div>
     <div className="record-art">
       <img src={asset(tracks[index].artwork)} alt="" />
     </div>
-    <img className="spindle" src={asset('d9cbf.svg')} alt="" />
   </div>
 }
 
@@ -75,7 +73,7 @@ export function MusicSection() {
   const discs = useRef<(HTMLDivElement | null)[]>([])
   const controller = useRef<{ toggle: () => void; startStop: () => void; select: (index: number | null) => void;
     step: (delta: number) => void; seek: (time: number) => void; setVolume: (volume: number) => void;
-    startArmSeek: () => boolean; moveArmSeek: (progress: number) => void; endArmSeek: () => void }>(null)
+    startArmSeek: () => boolean; moveArmSeek: (rotation: number, progress: number | null) => void; endArmSeek: () => void }>(null)
   const [track, setTrack] = useState<number | null>(firstTrack)
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState(false)
@@ -96,7 +94,7 @@ export function MusicSection() {
     let lastSelected = firstTrack
     let state: Mode = 'idle'
     let locked = false
-    let armSeek: { resume: boolean; time: number } | null = null
+    let armSeek: { resume: boolean; time: number; onGroove: boolean } | null = null
     let armOnRecord = false
     let inView = false
     let disposed = false
@@ -126,6 +124,7 @@ export function MusicSection() {
 
     function paintLayout() {
       discs.current.forEach((_, index) => paintDisc(index))
+      platter.current!.dataset.loaded = String(selected !== null && selected !== flight?.track)
     }
 
     function paintDisc(index: number) {
@@ -202,7 +201,8 @@ export function MusicSection() {
         }
       } catch {
         if (!disposed) {
-          setMotor(0, 0.44)
+          if (restartAtEnd) setMotor(0, 0.44)
+          armOnRecord = false
           gsap.to(armElement, { rotation: restAngle, duration: motion.matches ? 0 : 0.28 })
           changeMode('paused')
           setStatus('Audio could not start. Press Play to try again.')
@@ -317,32 +317,40 @@ export function MusicSection() {
         if (locked || armSeek || selected === null || player.duration <= 0) return false
         const resume = state === 'playing'
         player.pause()
-        armSeek = { resume, time: player.time }
-        armOnRecord = true
+        armSeek = { resume, time: player.time, onGroove: false }
+        setCurrentTime(armSeek.time)
         seekTween?.kill()
         seekMotion.offset = 0
         endReachedAt = null
         setHasPlayed(true)
-        setMotor(0, 0.18)
         changeMode('paused')
         return true
       },
-      moveArmSeek: progress => {
+      moveArmSeek: (rotation, progress) => {
         if (!armSeek) return
+        rotateArm(rotation)
+        armSeek.onGroove = progress !== null
+        if (progress === null) return
         armSeek.time = progress * player.duration
         setDuration(player.duration)
         setCurrentTime(armSeek.time)
-        rotateArm(grooveAngle(armSeek.time, player.duration))
       },
       endArmSeek: () => {
         if (!armSeek) return
-        const { resume, time } = armSeek
+        const { resume, time, onGroove } = armSeek
         armSeek = null
         player.seek(time)
         setCurrentTime(player.time)
+        armOnRecord = onGroove
+        if (!onGroove) {
+          const sequence = begin()
+          changeMode('parked')
+          moveArm(sequence, restAngle, 0)
+          sequence.call(finish)
+          return
+        }
         if (resume) {
           begin()
-          setMotor(config.rpm, 0.24)
           void startPlayback(false)
         }
       },
@@ -412,7 +420,7 @@ export function MusicSection() {
         <div className="left-column">
           <Turntable platter={platter} arm={arm} playing={playing} showHint={!hasPlayed && visible} busy={busy} detached={track === null}
             onSeekStart={() => controller.current?.startArmSeek() ?? false}
-            onSeekMove={progress => controller.current?.moveArmSeek(progress)} onSeekEnd={() => controller.current?.endArmSeek()}
+            onSeekMove={(rotation, progress) => controller.current?.moveArmSeek(rotation, progress)} onSeekEnd={() => controller.current?.endArmSeek()}
             volume={volume} setVolume={updateVolume} onToggle={() => controller.current?.toggle()} onStartStop={() => controller.current?.startStop()} />
           <Controls track={track === null ? null : tracks[track]} currentTime={currentTime} duration={duration}
             volume={volume} playing={playing} busy={busy} status={status}

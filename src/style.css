@@ -103,6 +103,10 @@ input[type=range]{accent-color:var(--red)}
 .disc{position:absolute;top:0;left:0;width:332px;height:332px;border-radius:50%;transform-origin:0 0;pointer-events:none;visibility:hidden}
 .disc[data-position]{visibility:visible}
 .disc[data-position=deck]{z-index:3}
+.platter-overlay{z-index:4;pointer-events:none;visibility:hidden}
+.platter-overlay[data-loaded=true]{visibility:visible}
+/* Keep the center label's original occlusion of the sheen. */
+.record-sheen{position:absolute;inset:0;width:100%;height:auto;mask:radial-gradient(circle closest-side,transparent 54%,black 54%)}
 .disc[data-position=flight]{z-index:9;will-change:transform;box-shadow:0 21px 30px #000a}
 .disc[data-position=flight] .record-face{background:#141414}
 .record-face,.deck-face,.crate-face{width:100%;height:100%;border-radius:50%;position:absolute;inset:0}
@@ -115,7 +119,7 @@ input[type=range]{accent-color:var(--red)}
 .record-art img{display:block;width:100%;height:100%;object-fit:contain}
 /* The 154px AlRawabi export has a 145px opaque height and off-center padding. */
 .record-art img[src$="/48c49.png"]{position:absolute;left:50%;top:50%;width:106.21%;height:auto;translate:-49.03% -52.27%}
-.spindle{inset:48.3%;width:3.4%;opacity:var(--deck-mix)}
+.spindle{inset:48.3%;width:3.4%}
 .stage:has(.slot:nth-child(1):hover:not(:disabled)) .disc:nth-of-type(2) .record-face,
 .stage:has(.slot:nth-child(2):hover:not(:disabled)) .disc:nth-of-type(3) .record-face,
 .stage:has(.slot:nth-child(3):hover:not(:disabled)) .disc:nth-of-type(4) .record-face,

@@ -119,24 +119,24 @@ export function MusicSection() {
     }
 
     function paintDisc(index: number) {
-        const disc = discs.current[index]
-        if (!disc) return
-        const active = flight?.track === index ? flight : null
-        const mounted = selected === index
-        const position = mounted ? deck : points[index]
-        let { x, y, width } = position
-        if (active) {
-          const from = active.from === deckPosition ? deck : points[active.from]
-          const to = active.to === deckPosition ? deck : points[active.to]
-          const progress = active.progress
-          x = gsap.utils.interpolate(from.x, to.x, progress)
-          y = gsap.utils.interpolate(from.y, to.y, progress) - Math.sin(progress * Math.PI) * Math.min(54, deck.width * 0.16)
-          width = gsap.utils.interpolate(from.width, to.width, progress)
-        }
-        disc.style.transform = 'translate3d(' + (x - width / 2) + 'px,' + (y - width / 2) + 'px,0) scale(' + width / 332 + ')'
-        disc.dataset.position = active ? 'flight' : mounted ? 'deck' : 'crate'
-        disc.style.setProperty('--deck-mix', String(active ? active.to === deckPosition ? active.progress : 1 - active.progress : Number(mounted)))
-        disc.firstElementChild!.setAttribute('style', 'transform: rotate(' + (mounted || active ? angle : 0) + 'deg)')
+      const disc = discs.current[index]
+      if (!disc) return
+      const active = flight?.track === index ? flight : null
+      const mounted = selected === index
+      const position = mounted ? deck : points[index]
+      let { x, y, width } = position
+      if (active) {
+        const from = active.from === deckPosition ? deck : points[active.from]
+        const to = active.to === deckPosition ? deck : points[active.to]
+        const progress = active.progress
+        x = gsap.utils.interpolate(from.x, to.x, progress)
+        y = gsap.utils.interpolate(from.y, to.y, progress) - Math.sin(progress * Math.PI) * Math.min(54, deck.width * 0.16)
+        width = gsap.utils.interpolate(from.width, to.width, progress)
+      }
+      disc.style.transform = 'translate3d(' + (x - width / 2) + 'px,' + (y - width / 2) + 'px,0) scale(' + width / 332 + ')'
+      disc.dataset.position = active ? 'flight' : mounted ? 'deck' : 'crate'
+      disc.style.setProperty('--deck-mix', String(active ? active.to === deckPosition ? active.progress : 1 - active.progress : Number(mounted)))
+      disc.firstElementChild!.setAttribute('style', 'transform: rotate(' + (mounted || active ? angle : 0) + 'deg)')
     }
 
     function spin(_time: number, delta: number) {

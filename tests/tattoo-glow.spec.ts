@@ -177,10 +177,21 @@ test('glow settings apply immediately, persist, validate and copy JSON', async (
   await toggle()
   await expect(panel).toBeHidden()
   if (info.project.name === 'mobile') {
+    const fashion = page.locator('.fashion')
+    // Closing a focused panel can leave the touch viewport scrolled.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    const frame = (await fashion.boundingBox())!
+    const point = { x: frame.x + Math.round(frame.width * .29), y: frame.y + 83 }
+    await expect.poll(() => fashion.evaluate((element, { x, y }) =>
+      element.contains(document.elementFromPoint(x, y)), point)).toBe(true)
     const session = await context.newCDPSession(page)
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 125, y: 165 }] })
-    await expect(page.locator('.tattoo-glow')).toHaveCSS('opacity', '0.64')
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    try {
+      await expect(page.locator('.tattoo-glow')).toHaveCSS('opacity', '0.64')
+    } finally {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await session.detach()
+    }
   } else {
     await page.mouse.move(260, 170)
     await expect(page.locator('.tattoo-glow')).toHaveCSS('opacity', '0.64')

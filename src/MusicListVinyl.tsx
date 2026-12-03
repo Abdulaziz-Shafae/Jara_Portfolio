@@ -30,6 +30,7 @@ export function MusicListVinyl() {
   useLayoutEffect(() => {
     if (!selection) return
     const { trigger, sleeve, record } = selection
+    const row = sleeve.closest('article')!
     const popup = dialog.current!
     const discStage = stage.current!
     const platformControls = controls.current!
@@ -37,6 +38,7 @@ export function MusicListVinyl() {
     const logos = platformControls.querySelectorAll('.ml-platform')
     const backdrop = popup.querySelector('.ml-backdrop')!
     const caption = popup.querySelector('.ml-caption')!
+    const label = record.querySelector('.ml-label')!
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const scrollRoot = document.documentElement
     const priorOverflow = scrollRoot.style.overflow
@@ -44,6 +46,15 @@ export function MusicListVinyl() {
     const sleeveBounds = sleeve.getBoundingClientRect()
     const width = discBounds.width
     const start = discBounds.left - sleeveBounds.left
+    const resting = 40 / 160
+    const travel = (93.48 - 40) / 160
+    const canHover = matchMedia('(hover: hover)').matches
+    const initialReveal = getComputedStyle(row).getPropertyValue('--ml-reveal')
+    function syncTrack() {
+      if (!canHover) return
+      const offset = Number(gsap.getProperty(record, 'x')) / sleeve.clientWidth
+      row.style.setProperty('--ml-reveal', String(gsap.utils.clamp(0, 1, (offset - resting) / travel)))
+    }
     let closing = false
     let inFlight = false
 
@@ -68,18 +79,20 @@ export function MusicListVinyl() {
     finishButton.focus()
     platformControls.inert = true
     popup.dataset.phase = 'opening'
-    gsap.set([backdrop, caption, logos], { opacity: 0 })
+    gsap.set([backdrop, caption, logos, label], { opacity: 0 })
     gsap.set(logos, { scale: 0.82 })
-    // Lock the computed hover offset before animating the same DOM node out of its sleeve.
-    record.classList.add('ml-record-controlled')
+    // Keep the current interpolated pose when the modal takes pointer hit testing.
+    row.dataset.flight = ''
+    row.style.setProperty('--ml-reveal', initialReveal)
     gsap.set(record, { x: start })
     const opening = gsap.timeline()
     let returning: gsap.core.Timeline | undefined
-    opening.to(record, { x: sleeveBounds.width + 4, duration: reduced ? 0 : 0.24, ease: 'power2.inOut' })
+    opening.to(record, { x: sleeveBounds.width + 4, duration: reduced ? 0 : 0.27, ease: 'sine.inOut', onUpdate: syncTrack })
       .call(() => moveToStage(record.getBoundingClientRect()))
       .to(record, { x: 0, y: 0, scale: () => discStage.getBoundingClientRect().width / width,
-        duration: reduced ? 0 : 0.55, ease: 'power3.inOut' }, 'flight')
-      .to(backdrop, { opacity: 1, duration: reduced ? 0.12 : 0.45 }, 'flight')
+        duration: reduced ? 0 : 0.73, ease: 'power2.inOut' }, 'flight')
+      .to(backdrop, { opacity: 1, duration: reduced ? 0.12 : 0.65 }, 'flight')
+      .to(label, { opacity: 1, duration: reduced ? 0.1 : 0.38 }, reduced ? 'flight' : 'flight+=0.27')
       .call(() => { gsap.set(record, { clearProps: 'transform,width' }) })
       .to(caption, { opacity: 1, duration: reduced ? 0.1 : 0.2 }, 'platforms')
       .to(logos, { opacity: 1, scale: 1, duration: reduced ? 0.1 : 0.22,
@@ -97,7 +110,7 @@ export function MusicListVinyl() {
       platformControls.inert = true
       popup.dataset.phase = 'closing'
       returning = gsap.timeline({ onComplete: () => setSelection(null) })
-      returning.to([caption, logos], { opacity: 0, duration: reduced ? 0.08 : 0.13 }, 0)
+      returning.to([caption, logos], { opacity: 0, duration: reduced ? 0.08 : 0.16 }, 0)
       if (inFlight) {
         const current = record.getBoundingClientRect()
         const target = discStage.getBoundingClientRect()
@@ -107,23 +120,23 @@ export function MusicListVinyl() {
         returning.to(record, {
           x: home.left + home.width + 4 - target.left,
           y: home.top + (home.height - homeWidth) / 2 - target.top,
-          scale: homeWidth / current.width, duration: reduced ? 0 : 0.5, ease: 'power3.inOut',
+          scale: homeWidth / current.width, duration: reduced ? 0 : 0.61, ease: 'power2.inOut',
         }, 'return')
-          .to(backdrop, { opacity: 0, duration: reduced ? 0.1 : 0.48 }, 'return')
+          .to(backdrop, { opacity: 0, duration: reduced ? 0.1 : 0.56 }, 'return')
+          .to(label, { opacity: 0, duration: reduced ? 0 : 0.34 }, 'return')
           .call(() => {
             returnToSleeve()
             gsap.set(record, { x: sleeve.clientWidth + 4 })
           })
       }
-      returning.to(record, {
-        x: () => {
-          const row = sleeve.closest('article')!.getBoundingClientRect()
-          const point = pointer.current
-          const hovered = matchMedia('(hover: hover)').matches && point &&
-            point.x >= row.left && point.x < row.right && point.y >= row.top && point.y < row.bottom
-          return sleeve.clientWidth * (hovered ? 93.48 / 160 : 0.0375)
-        },
-        duration: reduced ? 0 : 0.24, ease: 'power2.inOut',
+      const returnsToHover = () => {
+        const bounds = row.getBoundingClientRect()
+        const point = pointer.current
+        return Boolean(canHover && point &&
+          point.x >= bounds.left && point.x < bounds.right && point.y >= bounds.top && point.y < bounds.bottom)
+      }
+      returning.to(record, { duration: reduced ? 0 : 0.34, ease: 'sine.inOut', onUpdate: syncTrack,
+        x: () => sleeve.clientWidth * (resting + (returnsToHover() ? travel : 0)),
       })
     }
 
@@ -131,8 +144,10 @@ export function MusicListVinyl() {
       opening.kill()
       returning?.kill()
       returnToSleeve()
-      record.classList.remove('ml-record-controlled')
       popup.close()
+      delete row.dataset.flight
+      row.style.removeProperty('--ml-reveal')
+      gsap.set(label, { clearProps: 'opacity' })
       popup.removeAttribute('data-phase')
       scrollRoot.style.overflow = priorOverflow
       active.current = null
@@ -166,21 +181,25 @@ export function MusicListVinyl() {
           <div className="ml-sleeve">
             <div className="ml-record" aria-hidden="true">
               <img alt="" src={musicListAsset(track.record ?? (chapter === 0 ? '152d0.svg' : 'd8a51.svg'))} />
+              <div className="ml-label">
+                <img alt="" src={musicListAsset(track.cover)} loading="lazy" />
+              </div>
             </div>
             {track.art && <img className="ml-underprint" src={musicListAsset(track.art)} alt="" />}
-            <img className="ml-cover" src={musicListAsset(track.cover)} alt="" loading="lazy" />
+            <img className={track.roundedCover ? 'ml-cover ml-cover-rounded' : 'ml-cover'}
+              src={musicListAsset(track.cover)} alt="" loading="lazy" />
             {track.star && <img className="ml-star" src={musicListAsset('b9e42.svg')} alt="" />}
           </div>
           <div className="ml-track">
-            <h3 dir="auto">{track.title}</h3>
+            <h3 dir="auto" lang={track.language}>{track.title}</h3>
             {track.subtitle && <p dir="auto">{track.subtitle}</p>}
-            {track.credit && <p className="ml-mono">{track.credit}</p>}
+            {track.credit && <p>{track.credit}</p>}
           </div>
           <p className="ml-mono ml-year">{track.year}</p>
           <div className="ml-actions ml-row-actions">
-            <button type="button" className="ml-pill" aria-haspopup="dialog"
+            <button type="button" className="ml-pill ml-play" aria-haspopup="dialog"
               onClick={event => open(track, event.currentTarget)}>
-              PLAY IT <img src={musicListAsset('f2ca3.svg')} alt="" />
+              Play <img src={musicListAsset('f2ca3.svg')} alt="" />
             </button>
             {track.story && <span className="ml-pill ml-story" role="link" aria-disabled="true"
               title="Story link unavailable">Read the story ↗</span>}
@@ -220,7 +239,7 @@ export function MusicListVinyl() {
               : <span key={platform.id} className="ml-platform" data-platform={platform.id} role="link" aria-disabled="true" tabIndex={0}>{contents}</span>
           })}
         </div>
-        <h2 id="vinyl-title" className="ml-caption" dir="auto">{selection?.track.title}</h2>
+        <h2 id="vinyl-title" className="ml-caption" dir="auto" lang={selection?.track.language}>{selection?.track.title}</h2>
       </div>
     </dialog>
   </>

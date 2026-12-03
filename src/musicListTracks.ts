@@ -9,8 +9,10 @@ type Platform = typeof platforms[number]['id']
 
 export interface MusicListTrack {
   title: string
+  language?: 'ar'
   year: number
   cover: string
+  roundedCover?: boolean
   record?: string
   subtitle?: string
   credit?: string
@@ -40,19 +42,9 @@ export const chapters: { heading: string; tracks: MusicListTrack[] }[] = [
       links: { youtube: 'https://www.youtube.com/watch?v=1Xturh7x8pU' } },
     arabiya,
   ] },
-  { heading: 'SHOWS', tracks: [
-    { title: 'مدرسة الروابي', year: 2021, cover: '33ae5.png', subtitle: 'Anthem remix · with El Far3i',
-      credit: 'Soundtrack · Netflix · AlRawabi School for Girls',
-      links: { youtube: 'https://www.youtube.com/watch?v=fx2oLCxSlHU', anghami: 'https://play.anghami.com/song/1026647999',
-        apple: 'https://music.apple.com/us/album/alrawabi-anthem-remix-single/1658422060' } },
-  ] },
-  { heading: 'BRAND', tracks: [
-    { title: 'JEET - LIPTON ICE TEA', year: 2023, cover: '0dc73.png', subtitle: 'Brand · Artist album',
-      links: { anghami: 'https://play.anghami.com/song/1100066054' } },
-  ] },
   { heading: 'STORIES', tracks: [
     { ...nationalDay, star: true },
-    { title: 'AFA', year: 2022, cover: '3a846.png', subtitle: 'Music video', story: true,
+    { title: 'AFA', year: 2022, cover: '3a846.png', roundedCover: true, subtitle: 'Music video', story: true,
       links: { youtube: 'https://www.youtube.com/watch?v=_5LLD1jphP4', apple: 'https://music.apple.com/us/song/1641366103',
         spotify: 'https://open.spotify.com/track/61sFahxJGZjEQgASy45VTX', anghami: 'https://play.anghami.com/video/1074536263' } },
     { title: 'BAKTOM', year: 2023, cover: '8c47a.png', story: true,
@@ -61,9 +53,19 @@ export const chapters: { heading: string; tracks: MusicListTrack[] }[] = [
       links: { apple: 'https://music.apple.com/us/song/1699611905' } },
     { title: 'FEESH', year: 2024, cover: '64250.png', story: true },
     arabiya,
-    { title: 'MAKANI', year: 2025, cover: '40766.png', subtitle: 'Music video', story: true,
+    { title: 'MAKANI', year: 2025, cover: '40766.png', roundedCover: true, subtitle: 'Music video', story: true,
       links: { youtube: 'https://www.youtube.com/watch?v=0TnkOxx7JLs', apple: 'https://music.apple.com/us/song/1790960619' } },
     { title: 'MORALS', year: 2025, cover: '6be2d.png', subtitle: 'Single · UK drill · music video', star: true, story: true },
+  ] },
+  { heading: 'SHOWS', tracks: [
+    { title: 'مدرسة الروابي', language: 'ar', year: 2021, cover: '33ae5.png', roundedCover: true, subtitle: 'Anthem remix · with El Far3i',
+      credit: 'Soundtrack · Netflix · AlRawabi School for Girls',
+      links: { youtube: 'https://www.youtube.com/watch?v=fx2oLCxSlHU', anghami: 'https://play.anghami.com/song/1026647999',
+        apple: 'https://music.apple.com/us/album/alrawabi-anthem-remix-single/1658422060' } },
+  ] },
+  { heading: 'BRANDS', tracks: [
+    { title: 'JEET - LIPTON ICE TEA', year: 2023, cover: '0dc73.png', subtitle: 'Brand · Artist album',
+      links: { anghami: 'https://play.anghami.com/song/1100066054' } },
   ] },
 ]
 

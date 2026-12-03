@@ -2,6 +2,13 @@ html:has(.music-list) {
   scrollbar-gutter: stable;
 }
 
+@font-face {
+  font-family: 'Noto Sans Arabic';
+  src: url('/music-list/noto-sans-arabic-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
 .music-list {
   --ml-inset: clamp(20px, 3.89vw, 56px);
   --ml-muted: #ffffff8c;
@@ -98,7 +105,13 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
   border-top: 1px solid var(--ml-rule);
 }
 
-.ml-chapter:nth-of-type(even) { --accent: #2455ff; }
+.ml-chapter:nth-of-type(2), .ml-chapter:nth-of-type(3) { --accent: #2455ff; }
+
+@property --ml-reveal {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 
 .ml-chapter h2 {
   display: flex;
@@ -120,6 +133,10 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
 
 .ml-row {
   --cover-size: clamp(96px, 11.12vw, 160px);
+  --ml-travel: calc(var(--cover-size) * .33425);
+  --ml-reveal: 0;
+  --ml-shift: calc(var(--ml-reveal) * var(--ml-travel));
+  transition: --ml-reveal 550ms cubic-bezier(.4,0,.6,1);
   display: grid;
   grid-template-columns: var(--cover-size) minmax(0,1fr) auto minmax(185px,300px);
   align-items: center;
@@ -128,9 +145,13 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
   border-bottom: 1px solid var(--ml-rule);
 }
 
-.ml-sleeve { position: relative; width: var(--cover-size); aspect-ratio: 1; }
+.ml-sleeve { position: relative; isolation: isolate; width: var(--cover-size); aspect-ratio: 1; }
 .ml-cover, .ml-underprint, .ml-star { position: absolute; pointer-events: none; }
+.ml-cover { z-index: 1; }
+.ml-star { z-index: 2; }
+.ml-underprint { z-index: -1; }
 .ml-cover, .ml-underprint { inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+.ml-cover-rounded { border-radius: 6px; }
 .ml-star { top: 9.375%; right: 10%; width: 15%; }
 
 .ml-record {
@@ -139,21 +160,33 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
   left: 0;
   width: 92.5%;
   aspect-ratio: 1;
-  transform: translateX(4.054%);
-  transition: transform 360ms cubic-bezier(.22,.61,.36,1);
+  transform: translateX(calc(var(--cover-size) * .25 + var(--ml-shift)));
   pointer-events: none;
 }
 
 .ml-record img { display: block; width: 100%; height: 100%; }
-@media (hover: hover) {
-  .ml-row:hover .ml-sleeve .ml-record { transform: translateX(63.16%); }
+.ml-label {
+  position: absolute;
+  inset: 32%;
+  overflow: hidden;
+  border-radius: 50%;
+  opacity: 0;
 }
-.ml-sleeve .ml-record-controlled, .ml-disc-stage .ml-record { transition: none; }
+.ml-label img { object-fit: cover; }
+@media (hover: hover) {
+  .ml-row:hover {
+    --ml-reveal: 1;
+    transition-duration: 500ms;
+  }
+}
+.ml-row[data-flight] { transition: none; }
 
 .ml-track {
   position: relative;
   justify-self: start;
   min-width: 0;
+  max-width: calc(100% - var(--ml-travel));
+  transform: translateX(var(--ml-shift));
 }
 
 .ml-track h3 {
@@ -164,11 +197,22 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
   letter-spacing: -.05em;
   overflow-wrap: anywhere;
 }
+.ml-track h3:lang(ar) {
+  font-family: 'Noto Sans Arabic', 'Inter Variable', sans-serif;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: left;
+}
 
 .ml-track p { margin-top: 8px; color: var(--ml-muted); font-size: 15px; }
-.ml-track p.ml-mono { font-size: 12px; }
-.ml-track p:has(+ .ml-mono) { color: #ff5361; font-size: 24px; }
-.ml-row-actions { justify-content: end; }
+.ml-track h3:lang(ar) + p {
+  color: #e52336;
+  font-size: clamp(16px, 2.09vw, 30px);
+  font-weight: 500;
+}
+.ml-row-actions { justify-content: end; gap: 8px; }
+.ml-play { gap: 0; }
 .ml-story { background: #e52336; border-color: #e52336; }
 a.ml-story:hover { background: #b91929; }
 .ml-year { position: relative; }
@@ -246,18 +290,18 @@ a.ml-story:hover { background: #b91929; }
 
 .ml-platform img {
   display: block;
-  width: clamp(24px, 8vw, 54px);
-  height: clamp(24px, 8vw, 54px);
+  width: clamp(22px, 7vw, 48px);
+  height: clamp(22px, 7vw, 48px);
   object-fit: contain;
 }
 .ml-platform[data-platform='anghami'] img { border-radius: 22%; }
 
 .ml-platform small { color: #ddd; font-size: .9em; font-weight: 400; }
 a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
-.ml-platform[data-platform='youtube'] { top: 20%; left: 50%; }
-.ml-platform[data-platform='spotify'] { top: 50%; left: 80%; }
-.ml-platform[data-platform='apple'] { top: 80%; left: 50%; }
-.ml-platform[data-platform='anghami'] { top: 50%; left: 20%; }
+.ml-platform[data-platform='youtube'] { top: 16%; left: 50%; }
+.ml-platform[data-platform='spotify'] { top: 50%; left: 83%; }
+.ml-platform[data-platform='apple'] { top: 84%; left: 50%; }
+.ml-platform[data-platform='anghami'] { top: 50%; left: 17%; }
 .ml-platforms[inert] .ml-platform { pointer-events: none; }
 
 .ml-caption {
@@ -268,10 +312,7 @@ a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
   font-weight: 900;
   text-align: center;
 }
-
-@media (min-width: 1000px) {
-  .ml-chapter:first-of-type .ml-row[aria-label='966'] .ml-track { margin-left: 48px; }
-}
+.ml-caption:lang(ar) { font-family: 'Noto Sans Arabic', sans-serif; font-weight: 700; }
 
 @media (max-width: 850px) {
   .ml-row { grid-template-columns: var(--cover-size) minmax(0,1fr) auto; gap: 10px 43px; }
@@ -282,19 +323,22 @@ a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
 
 @media (max-width: 480px) {
   .music-list { padding-bottom: 45px; }
-  .ml-row { --cover-size: 76px; column-gap: 42px; padding-block: 20px; }
+  .ml-row { --cover-size: 76px; column-gap: 25px; padding-block: 20px; }
   .ml-track p { font-size: 13px; }
-  .ml-track p:has(+ .ml-mono) { font-size: 16px; }
-  .ml-track p.ml-mono { font-size: 10px; }
   .ml-row .ml-pill { padding: 7px 9px; font-size: 11px; }
+}
+
+@media (hover: none) {
+  .ml-track { max-width: 100%; }
 }
 
 @media (max-height: 430px) {
   .ml-disc-stage { width: min(72dvh, 88vw); }
-  .ml-platform img { width: 24px; height: 24px; }
+  .ml-platform { font-size: 9px; min-width: 48px; min-height: 37px; gap: 1px; padding: 2px; }
+  .ml-platform img { width: 18px; height: 18px; }
   .ml-caption { top: calc(100% + 4px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ml-record, .ml-platform { transition: none; }
+  .ml-row, .ml-row:hover, .ml-platform { transition: none; }
 }

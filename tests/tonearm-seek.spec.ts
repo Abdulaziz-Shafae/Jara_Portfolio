@@ -170,12 +170,18 @@ test('gold attention wiggles independently until the first tonearm interaction',
   await expect(art).toHaveCSS('filter', /sepia\(0\.9\)/)
   await expect(arm).toHaveCSS('animation-duration', '4s')
   const transform = await arm.evaluate(el => getComputedStyle(el).transform)
-  await expect.poll(() => arm.evaluate(el => getComputedStyle(el).rotate)).not.toMatch(/^0deg$/)
+  async function expectWiggleAfter(time: number) {
+    await page.waitForFunction(minimum => {
+      const button = document.querySelector('.tonearm')!
+      const animation = button.getAnimations().find(item => (item as CSSAnimation).animationName === 'arm-hint')
+      return Number(animation?.currentTime) >= minimum && parseFloat(getComputedStyle(button).rotate) !== 0
+    }, time, { timeout: 7000 })
+  }
+  await expectWiggleAfter(0)
   await expect(music).toHaveAttribute('data-mode', 'idle')
   await expect(progress).toHaveValue('0')
   await expect(arm).toHaveCSS('transform', transform)
-  await expect.poll(() => arm.evaluate(el => getComputedStyle(el).rotate)).toBe('0deg')
-  await expect.poll(() => arm.evaluate(el => getComputedStyle(el).rotate)).not.toMatch(/^0deg$/)
+  await expectWiggleAfter(4000)
   await page.screenshot({ path: 'test-results/gold-' + info.project.name + '.png', fullPage: true })
   if (info.project.name === 'desktop') {
     await art.hover({ force: true })

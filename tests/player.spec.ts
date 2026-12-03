@@ -33,15 +33,29 @@ test('spins silently, travels between real slots and shares transport state', as
   await expect(music).toHaveAttribute('data-mode', 'paused')
   await expect.poll(() => tonearm.evaluate(el => getComputedStyle(el).transform)).toBe(restTransform)
 
-  await page.getByRole('button', { name: 'Play Lowkey' }).click()
-  await expect(dawaran).toHaveAttribute('data-position', 'flight')
-  const flightStart = await dawaran.boundingBox()
-  await expect.poll(async () => Math.abs((await dawaran.boundingBox())!.x - flightStart!.x)).toBeGreaterThan(8)
-  if (info.project.name === 'desktop') await page.screenshot({ path: 'test-results/desktop-switching.png', fullPage: true })
-  await expect(page.getByRole('button', { name: 'Play Asil' })).toBeDisabled()
-  await expect(lowkey).toHaveAttribute('data-position', 'flight')
   const viewport = page.viewportSize()!
-  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1180, height: 900 })
+  const motion = dawaran.evaluate(el => {
+    const start = el.getBoundingClientRect()
+    return new Promise<boolean>(resolve => {
+      const observer = new MutationObserver(() => {
+        const now = el.getBoundingClientRect()
+        if (el.getAttribute('data-position') === 'flight' && Math.hypot(now.x - start.x, now.y - start.y) > 8) {
+          observer.disconnect()
+          resolve(true)
+        }
+      })
+      observer.observe(el, { attributes: true, attributeFilter: ['style', 'data-position'] })
+      setTimeout(() => { observer.disconnect(); resolve(false) }, 12000)
+    })
+  })
+  await page.getByRole('button', { name: 'Play Lowkey' }).click()
+  // Attempt a second selection while the first transition owns the player.
+  await page.getByRole('button', { name: 'Play Asil' }).evaluate((button: HTMLButtonElement) => button.click())
+  expect(await motion).toBe(true)
+  if (info.project.name === 'desktop') {
+    await page.screenshot({ path: 'test-results/desktop-switching.png', fullPage: true })
+    await page.setViewportSize({ width: 1180, height: 900 })
+  }
   await expect(music).toHaveAttribute('data-mode', 'playing')
   await expect(dawaran).toHaveAttribute('data-position', 'crate')
   await expect(lowkey).toHaveAttribute('data-position', 'deck')

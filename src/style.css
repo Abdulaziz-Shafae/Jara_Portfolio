@@ -32,10 +32,21 @@ img.layer{pointer-events:none}
 .knob input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
 .knob:focus-within{outline:2px solid #2455ff;border-radius:50%}
 .tonearm{z-index:5;transform-origin:80.2% 16.4%;pointer-events:none}
-.tonearm span{position:absolute;left:39.4%;top:-3.18%;width:21.15%;height:106.36%;transform:rotate(28deg);pointer-events:auto}
+.arm-art{position:absolute;left:39.4%;top:-3.18%;width:21.15%;height:106.36%;transform:rotate(28deg);pointer-events:auto;cursor:pointer}
+.arm-art::after{content:"";position:absolute;inset:0;left:50%;translate:-50% 0;width:max(100%,44px)}
+.tonearm:disabled .arm-art{pointer-events:none}
 .tonearm img{position:absolute;inset:0 0 auto -22.8%;width:122.8%;height:102.06%;display:block}
+.tonearm[data-hint=true]:not(:disabled) img{animation:arm-hint 3.8s ease-in-out infinite}
+@keyframes arm-hint{0%,55%,100%{filter:none}75%{filter:drop-shadow(0 0 4px #f7ddaa9c)}}
+.arm-tooltip{position:absolute;left:62%;top:60%;width:max-content;padding:4px 6px;background:#171717;color:#fff;font-size:clamp(8px,.75vw,11px);font-weight:700;line-height:1.15;letter-spacing:.06em;opacity:0;pointer-events:none;rotate:-12deg}
+@media(hover:hover){
+  .tonearm:not(:disabled):hover img{animation:none;filter:brightness(1.13) drop-shadow(0 0 2px #f7ddaa80)}
+  .tonearm:not(:disabled):hover .arm-tooltip{opacity:1}
+}
+.tonearm:not(:disabled):active img{animation:none;filter:brightness(.84)}
 .tonearm:focus-visible{outline:0}
-.tonearm:focus-visible span{outline:2px solid #2455ff;border-radius:8px}
+.tonearm:focus-visible .arm-art{outline:2px solid #2455ff;border-radius:8px}
+.tonearm:focus-visible .arm-tooltip{opacity:1}
 .stop{z-index:5;background:var(--red);border-radius:16%;font-weight:750;font-size:clamp(6px,.84vw,12px);letter-spacing:.08em;box-shadow:0 3px #0b0b0b59}
 .panel{margin-top:3.31%;background:#202020;border:1px solid #ffffff1a;border-radius:clamp(13px,1.43vw,21px);padding:clamp(12px,1.3vw,18px) clamp(11px,1.42vw,20px) clamp(10px,1.14vw,16px);display:grid;gap:clamp(10px,1vw,14px)}
 .metadata,.progress,.transport,.transport-buttons,.volume{display:flex;align-items:center}

@@ -102,6 +102,7 @@ test('spins silently, travels between real slots and shares transport state', as
   await expect(lowkey.locator('.record-face')).toHaveAttribute('style', stopped!)
   await page.getByRole('button', { name: 'Eject' }).click()
   await expect(music).toHaveAttribute('data-mode', 'ejected')
+  await expect(page.getByRole('button', { name: 'START', exact: true })).toBeDisabled()
   await expect(page.locator('.disc[data-position=deck]')).toHaveCount(0)
   await expect(page.locator('.disc[data-position=crate]')).toHaveCount(6)
   expect(await page.locator('img').evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0))).toBe(true)
@@ -116,8 +117,109 @@ test('supports switching with reduced motion', async ({ page }) => {
   const face = page.locator('[data-track=DAWARAN] .record-face')
   await expect(page.locator('.music')).toHaveAttribute('data-visible', 'true')
   await expect(face).toHaveAttribute('style', 'transform: rotate(0deg)')
+  await expect(page.locator('.tonearm img')).toHaveCSS('animation-name', 'none')
   await page.getByRole('button', { name: 'Play Lowkey' }).click()
   await expect(page.locator('.music')).toHaveAttribute('data-mode', 'playing')
   await expect(page.locator('[data-track=Lowkey]')).toHaveAttribute('data-position', 'deck')
   await expect(page.locator('.disc[data-position=flight]')).toHaveCount(0)
+})
+
+test('tracks groove position through playback, seeking and runout', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.goto('/poc/vinyl-player')
+  const arm = page.locator('.tonearm')
+  const grip = arm.locator('img')
+  const tooltip = arm.locator('.arm-tooltip')
+  const transport = page.locator('.stop')
+  const music = page.locator('.music')
+  const progress = page.getByRole('slider', { name: 'Playback progress' })
+  const angle = () => arm.evaluate(el => {
+    const matrix = new DOMMatrix(getComputedStyle(el).transform)
+    return Math.atan2(matrix.b, matrix.a)
+  })
+  const radius = async () => {
+    const rotation = await angle()
+    // Measure the rendered stylus relative to the spindle in deck coordinates.
+    const x = 497 + (355.6 - 497) * Math.cos(rotation) - (313.9 - 61.4) * Math.sin(rotation)
+    const y = 61.4 + (355.6 - 497) * Math.sin(rotation) + (313.9 - 61.4) * Math.cos(rotation)
+    return Math.hypot(x - 219, y - 217)
+  }
+  const expectGroove = async (percent: number) => {
+    const expected = 331.08 * (0.48 - 0.195 * percent)
+    await expect.poll(async () => Math.abs(await radius() - expected)).toBeLessThan(1.5)
+  }
+  const seek = (percent: number) => progress.fill(String(180 * percent))
+
+  await expect(transport).toHaveText('START')
+  await expect(arm).toHaveAttribute('data-hint', 'true')
+  const rest = await angle()
+  if (info.project.name === 'mobile') {
+    await grip.tap()
+  } else {
+    await grip.hover({ force: true })
+    await expect(tooltip).toHaveCSS('opacity', '1')
+    await expect(tooltip).toHaveText('CLICK TO PLAY')
+    await arm.focus()
+    await expect(arm.locator('.arm-art')).toHaveCSS('outline-width', '2px')
+    await arm.press('Enter')
+  }
+  await expect(transport).toHaveText('STOP')
+  await expect(arm).toHaveAttribute('data-hint', 'false')
+  if (info.project.name === 'desktop') {
+    await grip.hover({ force: true })
+    await expect(tooltip).toHaveText('CLICK TO PAUSE')
+    await expect(tooltip).toHaveCSS('opacity', '1')
+  }
+  await expectGroove(0)
+  const first = await angle()
+  await expect.poll(angle).toBeGreaterThan(first + 0.00035)
+  const second = await angle()
+  await expect.poll(angle).toBeGreaterThan(second + 0.00035)
+
+  for (const fraction of [0.25, 0.5, 0.75, 0.25]) {
+    await seek(fraction)
+    await expectGroove(fraction)
+    if (process.env.POC_RECORD) await page.waitForTimeout(500)
+  }
+
+  if (info.project.name === 'mobile') await grip.tap({ force: true })
+  else await arm.press('Space')
+  await expect(music).toHaveAttribute('data-mode', 'paused')
+  await expect(transport).toHaveText('START')
+  const pausedAt = await progress.inputValue()
+  await expect.poll(angle).toBe(rest)
+  await expect(progress).toHaveValue(pausedAt)
+  await transport.click()
+  await expect(transport).toHaveText('STOP')
+  await expectGroove(0.25)
+
+  await transport.click()
+  await expect(music).toHaveAttribute('data-mode', 'stopped')
+  await expect(progress).toHaveValue('0')
+  await expect(transport).toHaveText('START')
+  await expect.poll(angle).toBe(rest)
+  await page.getByRole('button', { name: 'Play Lowkey' }).click()
+  await expect(transport).toBeDisabled()
+  await transport.evaluate((button: HTMLButtonElement) => button.click())
+  await expect(transport).toHaveText('STOP')
+  await expectGroove(0)
+
+  // A seek to 100% lands at the inner groove. A backward seek cancels runout.
+  await seek(1)
+  await expectGroove(1)
+  await seek(0.75)
+  await expectGroove(0.75)
+  await expect(transport).toHaveText('STOP')
+  // Let the playback clock reach the end on its own from the final second.
+  await seek(0.995)
+  await expect(progress).toHaveValue('180')
+  await expectGroove(1)
+  await expect(music).toHaveAttribute('data-mode', 'playing')
+  await expect(music).toHaveAttribute('data-mode', 'stopped')
+  await expect.poll(angle).toBe(rest)
+  await expect(transport).toHaveText('START')
+  await expect(progress).toHaveValue('180')
+  expect(errors).toEqual([])
 })

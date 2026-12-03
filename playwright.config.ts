@@ -9,7 +9,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.POC_URL || 'http://127.0.0.1:42817',
     channel: process.env.POC_BROWSER || 'msedge',
-    video: 'off',
+    video: process.env.POC_RECORD ? 'on' : 'off',
   },
   webServer: local ? { command: 'npm run preview -- --host 127.0.0.1 --port 42817 --strictPort', url: 'http://127.0.0.1:42817' } : undefined,
   projects: [

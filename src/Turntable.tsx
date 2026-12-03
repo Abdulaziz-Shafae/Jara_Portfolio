@@ -7,7 +7,6 @@ const layers = [
   ['ba1f4.svg', 53.46, 51.46, 331.08, 331.08],
   ['2fbd1.svg', 458.16, 15.53, 79.68, 79.68],
   ['74732.svg', 483.66, 41.03, 28.685, 28.685],
-  ['1a7ad.svg', 583.46, 94.39, 15, 15],
   ['9a955.png', 540.76, 135.86, 100.397, 100.397],
   ['5dd20.svg', 556.1, 151.2, 69.72, 69.72],
 ] as const
@@ -60,6 +59,11 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
       <img key={file} className="layer" style={box(x, y, w, h)} src={asset(file)} alt="" />)}
     <div className="layer" ref={platter} style={box(record.x, record.y, record.diameter, record.diameter)} />
     <div className="arm-rest layer" style={box(483.5, 356.69, 29, 22)} />
+    <div className="deck-led layer" style={box(583.46, 94.39, 15, 15)} data-lit={playing} aria-hidden="true">
+      <svg viewBox="0 0 19 19">
+        <circle cx="9.5" cy="9.5" r="8.5" strokeWidth="2" stroke="white" />
+      </svg>
+    </div>
     <span className="deck-label layer" style={box(578, 115, 27, 14)}>ON</span>
     <span className="deck-label layer" style={box(578, 233, 27, 14)}>VOL</span>
     <div className="knob layer" style={box(556.1, 151.2, 69.72, 69.72)}>
@@ -72,6 +76,6 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
       <span className="arm-art"><img src={asset('cc1c5.svg')} alt="" /></span>
       <span className="arm-tooltip" aria-hidden="true">{playing ? 'CLICK TO PAUSE' : 'CLICK TO PLAY'}</span>
     </button>
-    <button className="stop layer" style={box(551, 276, 54, 31)} onClick={onStartStop} disabled={busy || detached}>{playing ? 'STOP' : 'START'}</button>
+    <button className="stop layer" style={box(551, 276, 54, 31)} data-playing={playing} onClick={onStartStop} disabled={busy || detached}>{playing ? 'STOP' : 'START'}</button>
   </div>
 }

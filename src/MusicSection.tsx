@@ -59,7 +59,9 @@ function RecordFace({ index }: { index: number }) {
       ].map(([file, inset]) => <img key={file} src={asset(String(file))} alt=""
         style={{ inset: inset + '%', width: 100 - Number(inset) * 2 + '%' }} />)}
     </div>
-    <img className="record-art" src={asset(tracks[index].artwork)} alt="" />
+    <div className="record-art">
+      <img src={asset(tracks[index].artwork)} alt="" />
+    </div>
     <img className="spindle" src={asset('d9cbf.svg')} alt="" />
   </div>
 }

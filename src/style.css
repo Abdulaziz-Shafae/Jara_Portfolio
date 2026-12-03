@@ -26,6 +26,12 @@ img.layer{pointer-events:none}
 .lip i{background:#888;border-radius:50%;width:.54em;height:.54em}
 .arm-rest{background:#2b2b2b;border-radius:14%}
 .deck-label{font-size:clamp(5px,.6vw,8px);text-align:center;color:#171717;font-weight:900;letter-spacing:.15em}
+.deck-led{pointer-events:none}
+.deck-led::before{content:"";position:absolute;inset:-100%;border-radius:50%;background:radial-gradient(circle,#ff354fc2 0%,#ff28454d 38%,transparent 72%);opacity:0;transition:opacity .25s ease}
+.deck-led svg{position:relative;display:block;width:100%;height:100%}
+.deck-led circle{fill:#6e1823;transition:fill .25s ease}
+.deck-led[data-lit=true]::before{opacity:1}
+.deck-led[data-lit=true] circle{fill:#ff2942}
 .knob{z-index:4}
 .knob span{position:absolute;inset:0;pointer-events:none}
 .knob span::after{content:'';position:absolute;top:13%;left:46%;height:38%;width:8%;border-radius:50px;background:#090909}
@@ -47,7 +53,8 @@ img.layer{pointer-events:none}
 .tonearm:focus-visible{outline:0}
 .tonearm:focus-visible .arm-art{outline:2px solid #2455ff;border-radius:8px}
 .tonearm:focus-visible .arm-tooltip{opacity:1}
-.stop{z-index:5;background:var(--red);border-radius:16%;font-weight:750;font-size:clamp(6px,.84vw,12px);letter-spacing:.08em;box-shadow:0 3px #0b0b0b59}
+.stop{z-index:5;background:#24a148;border-radius:16%;font-weight:750;font-size:clamp(6px,.84vw,12px);letter-spacing:.08em;box-shadow:0 3px #0b0b0b59;transition:background-color .25s ease}
+.stop[data-playing=true]{background:var(--red)}
 .panel{margin-top:3.31%;background:#202020;border:1px solid #ffffff1a;border-radius:clamp(13px,1.43vw,21px);padding:clamp(12px,1.3vw,18px) clamp(11px,1.42vw,20px) clamp(10px,1.14vw,16px);display:grid;gap:clamp(10px,1vw,14px)}
 .metadata,.progress,.transport,.transport-buttons,.volume{display:flex;align-items:center}
 .metadata{gap:clamp(7px,1vw,14px)}
@@ -102,7 +109,10 @@ input[type=range]{accent-color:var(--red)}
 .deck-face{opacity:var(--deck-mix)}
 .crate-face{opacity:calc(1 - var(--deck-mix))}
 .crate-face img,.deck-face img,.record-art,.spindle{position:absolute;display:block;height:auto}
-.record-art{left:50%;top:50%;translate:-50% -50%;width:calc(52% + 2% * var(--deck-mix));height:calc(52% + 3% * var(--deck-mix));border-radius:50%;object-fit:cover}
+.record-art{left:50%;top:50%;translate:-50% -50%;width:calc(52% + 2% * var(--deck-mix));aspect-ratio:1;border-radius:50%;overflow:hidden;background:#0a0a0a}
+.record-art img{display:block;width:100%;height:100%;object-fit:contain}
+/* The 154px AlRawabi export has a 145px opaque height and off-center padding. */
+.record-art img[src$="/48c49.png"]{position:absolute;left:50%;top:50%;width:106.21%;height:auto;translate:-49.03% -52.27%}
 .spindle{inset:48.3%;width:3.4%;opacity:var(--deck-mix)}
 .stage:has(.slot:nth-child(1):hover:not(:disabled)) .disc:nth-of-type(2) .record-face,
 .stage:has(.slot:nth-child(2):hover:not(:disabled)) .disc:nth-of-type(3) .record-face,

@@ -223,3 +223,85 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(progress).toHaveValue('180')
   expect(errors).toEqual([])
 })
+
+test('synchronizes the deck indicators with playback', async ({ page }) => {
+  await page.goto('/poc/vinyl-player')
+  const led = page.locator('.deck-led')
+  const lens = led.locator('circle')
+  const transport = page.locator('.stop')
+  const glow = () => led.evaluate(el => getComputedStyle(el, '::before').opacity)
+  const expectIndicators = async (playing: boolean) => {
+    await expect(transport).toHaveText(playing ? 'STOP' : 'START')
+    await expect(transport).toHaveCSS('background-color', playing ? 'rgb(229, 35, 54)' : 'rgb(36, 161, 72)')
+    await expect(lens).toHaveCSS('fill', playing ? 'rgb(255, 41, 66)' : 'rgb(110, 24, 35)')
+    await expect(lens).toHaveCSS('stroke', 'rgb(255, 255, 255)')
+    await expect.poll(glow).toBe(playing ? '1' : '0')
+  }
+
+  await expectIndicators(false)
+  await expect(transport).toHaveCSS('transition-duration', '0.25s')
+  await expect(lens).toHaveCSS('transition-duration', '0.25s')
+  await transport.click()
+  await expectIndicators(true)
+  await page.locator('.tonearm img').click({ force: true })
+  await expectIndicators(false)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expectIndicators(true)
+  await page.getByRole('button', { name: 'Play Lowkey' }).click()
+  await expect(transport).toBeDisabled()
+  await expectIndicators(false)
+  await expectIndicators(true)
+  await transport.click()
+  await expectIndicators(false)
+  await page.getByRole('button', { name: 'Eject' }).click()
+  await expect(page.locator('.music')).toHaveAttribute('data-mode', 'ejected')
+  await expectIndicators(false)
+  await expect(transport).toBeDisabled()
+})
+
+test('keeps all six original covers circular in the crate, in flight and on the deck', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.goto('/poc/vinyl-player')
+  const expectCircular = async (position: 'crate' | 'flight' | 'deck') => {
+    const geometry = await page.locator('.disc[data-position="' + position + '"] .record-art')
+      .evaluateAll(labels => labels.map(label => {
+        const css = getComputedStyle(label)
+        const artwork = label.querySelector('img')!
+        return {
+          difference: Math.abs(parseFloat(css.width) - parseFloat(css.height)),
+          shape: css.borderRadius,
+          clipping: css.overflow,
+          imageReady: artwork.complete && artwork.naturalWidth > 0,
+          source: artwork.getAttribute('src')?.split('/').pop(),
+        }
+      }))
+    expect(geometry.length).toBeGreaterThan(0)
+    for (const label of geometry) {
+      expect(label.difference).toBeLessThan(0.05)
+      expect(label.shape).toBe('50%')
+      expect(label.clipping).toBe('hidden')
+      expect(label.imageReady).toBe(true)
+    }
+    return geometry.map(label => label.source)
+  }
+
+  await page.locator('.record-art img').evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())))
+  await expect(page.locator('.deck-led')).toHaveAttribute('data-lit', 'false')
+  await page.screenshot({ path: 'test-results/' + info.project.name + '-refined-idle.png', fullPage: true })
+  const mounted = new Set(await expectCircular('deck'))
+  const inCrate = new Set(await expectCircular('crate'))
+  for (const title of ['مدرسة الروابي', 'Lowkey', 'Asil', 'عربية', '966', 'DAWARAN']) {
+    await page.getByRole('button', { name: 'Play ' + title, exact: true }).click()
+    await expect(page.locator('.disc[data-position=flight]')).toHaveCount(1)
+    await expectCircular('flight')
+    await expect(page.locator('.music')).toHaveAttribute('data-mode', 'playing')
+    for (const source of await expectCircular('deck')) mounted.add(source)
+    for (const source of await expectCircular('crate')) inCrate.add(source)
+    if (title === 'مدرسة الروابي') {
+      await expect(page.locator('.deck-led circle')).toHaveCSS('fill', 'rgb(255, 41, 66)')
+      await page.screenshot({ path: 'test-results/' + info.project.name + '-refined-playing.png', fullPage: true })
+    }
+  }
+  expect(mounted.size).toBe(6)
+  expect(inCrate).toEqual(mounted)
+})

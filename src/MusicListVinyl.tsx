@@ -18,10 +18,17 @@ export function MusicListVinyl() {
   const active = useRef<Selection | null>(null)
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const close = useRef<(() => void) | null>(null)
+  const choose = useRef<((link: HTMLAnchorElement, angle: number) => void) | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [fallback, setFallback] = useState<{ href: string; name: string } | null>(null)
+  const choices = selection ? platforms.flatMap(platform => {
+    const href = selection.track.links?.[platform.id]
+    return href ? [{ ...platform, href }] : []
+  }) : []
 
   function open(track: MusicListTrack, trigger: HTMLButtonElement) {
     if (active.current) return
+    setFallback(null)
     const sleeve = trigger.closest('article')!.querySelector<HTMLElement>('.ml-sleeve')!
     active.current = { track, trigger, sleeve, record: sleeve.querySelector<HTMLElement>('.ml-record')! }
     setSelection(active.current)
@@ -36,9 +43,11 @@ export function MusicListVinyl() {
     const platformControls = controls.current!
     const finishButton = closeButton.current!
     const logos = platformControls.querySelectorAll('.ml-platform')
+    const icons = platformControls.querySelectorAll('.ml-platform img')
     const backdrop = popup.querySelector('.ml-backdrop')!
     const caption = popup.querySelector('.ml-caption')!
-    const label = record.querySelector('.ml-label')!
+    const label = record.querySelector<HTMLElement>('.ml-label')!
+    const status = popup.querySelector<HTMLElement>('.ml-platform-status')!
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const scrollRoot = document.documentElement
     const priorOverflow = scrollRoot.style.overflow
@@ -57,6 +66,82 @@ export function MusicListVinyl() {
     }
     let closing = false
     let inFlight = false
+    let rotation: gsap.core.Tween | undefined
+    let reserved: Window | null = null
+    let deadline: number | undefined
+    let selecting = false
+    let nextSelectionAt = 0
+    const turn = { angle: 0 }
+    const shortest = gsap.utils.wrap(-180, 180)
+    function paintRotation() {
+      const angle = turn.angle + 'deg'
+      label.style.rotate = angle
+      platformControls.style.setProperty('--ml-angle', angle)
+    }
+
+    function cancelNavigation() {
+      window.clearTimeout(deadline)
+      rotation?.kill()
+      reserved?.close()
+      reserved = null
+    }
+
+    choose.current = (link, position) => {
+      if (selecting || closing || popup.dataset.phase !== 'open' || performance.now() < nextSelectionAt) return
+      selecting = true
+      setFallback(null)
+      const href = link.href
+      const name = link.textContent!.trim()
+      const delta = shortest(-position - turn.angle)
+      const target = turn.angle + delta
+      try {
+        reserved = window.open('', '_blank')
+        if (reserved) {
+          reserved.opener = null
+          reserved.document.title = 'Opening ' + name
+          reserved.document.body.textContent = 'Opening ' + name + '…'
+          window.focus()
+        }
+      } catch {
+        reserved?.close()
+        reserved = null
+      }
+      finishButton.focus({ preventScroll: true })
+      platformControls.inert = true
+      popup.dataset.phase = 'rotating'
+
+      function finish() {
+        if (!selecting || closing) return
+        selecting = false
+        nextSelectionAt = performance.now() + 500
+        window.clearTimeout(deadline)
+        rotation?.kill()
+        turn.angle = target
+        paintRotation()
+        platformControls.inert = false
+        popup.dataset.phase = 'open'
+        const tab = reserved
+        reserved = null
+        if (tab && !tab.closed) {
+          try {
+            tab.location.replace(href)
+            return
+          } catch {
+            tab.close()
+          }
+        }
+        setFallback({ href, name })
+      }
+
+      if (reduced || Math.abs(delta) < .01) {
+        finish()
+      } else {
+        rotation = gsap.to(turn, { angle: target, duration: .9, ease: 'power2.inOut',
+          onUpdate: paintRotation, onComplete: finish })
+        // Browsers can pause animation frames when the reserved tab takes focus.
+        deadline = window.setTimeout(finish, 1_100)
+      }
+    }
 
     function moveToStage(bounds: DOMRect) {
       const target = discStage.getBoundingClientRect()
@@ -77,10 +162,12 @@ export function MusicListVinyl() {
     scrollRoot.style.overflow = 'hidden'
     popup.showModal()
     finishButton.focus()
+    record.inert = true
     platformControls.inert = true
+    status.inert = false
     popup.dataset.phase = 'opening'
-    gsap.set([backdrop, caption, logos, label], { opacity: 0 })
-    gsap.set(logos, { scale: 0.82 })
+    gsap.set([backdrop, caption, status, ...logos], { opacity: 0 })
+    if (icons.length && !reduced) gsap.set(icons, { scale: .82 })
     // Keep the current interpolated pose when the modal takes pointer hit testing.
     row.dataset.flight = ''
     row.style.setProperty('--ml-reveal', initialReveal)
@@ -92,25 +179,27 @@ export function MusicListVinyl() {
       .to(record, { x: 0, y: 0, scale: () => discStage.getBoundingClientRect().width / width,
         duration: reduced ? 0 : 0.73, ease: 'power2.inOut' }, 'flight')
       .to(backdrop, { opacity: 1, duration: reduced ? 0.12 : 0.65 }, 'flight')
-      .to(label, { opacity: 1, duration: reduced ? 0.1 : 0.38 }, reduced ? 'flight' : 'flight+=0.27')
       .call(() => { gsap.set(record, { clearProps: 'transform,width' }) })
       .to(caption, { opacity: 1, duration: reduced ? 0.1 : 0.2 }, 'platforms')
-      .to(logos, { opacity: 1, scale: 1, duration: reduced ? 0.1 : 0.22,
+      .to([status, ...logos], { opacity: 1, duration: reduced ? 0.1 : 0.22,
         stagger: reduced ? 0 : 0.055, ease: 'power2.out' }, 'platforms')
       .call(() => {
         platformControls.inert = false
         popup.dataset.phase = 'open'
       })
+    if (icons.length && !reduced) opening.to(icons, { scale: 1, duration: .22 }, 'platforms')
 
     close.current = () => {
       if (closing) return
       closing = true
+      cancelNavigation()
       opening.kill()
       finishButton.focus()
       platformControls.inert = true
+      status.inert = true
       popup.dataset.phase = 'closing'
       returning = gsap.timeline({ onComplete: () => setSelection(null) })
-      returning.to([caption, logos], { opacity: 0, duration: reduced ? 0.08 : 0.16 }, 0)
+      returning.to([caption, status, ...logos], { opacity: 0, duration: reduced ? 0.08 : 0.16 }, 0)
       if (inFlight) {
         const current = record.getBoundingClientRect()
         const target = discStage.getBoundingClientRect()
@@ -123,7 +212,8 @@ export function MusicListVinyl() {
           scale: homeWidth / current.width, duration: reduced ? 0 : 0.61, ease: 'power2.inOut',
         }, 'return')
           .to(backdrop, { opacity: 0, duration: reduced ? 0.1 : 0.56 }, 'return')
-          .to(label, { opacity: 0, duration: reduced ? 0 : 0.34 }, 'return')
+          .to(turn, { angle: turn.angle + shortest(-turn.angle), duration: reduced ? 0 : 0.61,
+            ease: 'power2.inOut', onUpdate: paintRotation }, 'return')
           .call(() => {
             returnToSleeve()
             gsap.set(record, { x: sleeve.clientWidth + 4 })
@@ -143,15 +233,19 @@ export function MusicListVinyl() {
     return () => {
       opening.kill()
       returning?.kill()
+      cancelNavigation()
       returnToSleeve()
       popup.close()
+      record.inert = false
       delete row.dataset.flight
       row.style.removeProperty('--ml-reveal')
-      gsap.set(label, { clearProps: 'opacity' })
+      label.style.removeProperty('rotate')
+      platformControls.style.removeProperty('--ml-angle')
       popup.removeAttribute('data-phase')
       scrollRoot.style.overflow = priorOverflow
       active.current = null
       close.current = null
+      choose.current = null
       trigger.focus({ preventScroll: true })
     }
   }, [selection])
@@ -179,12 +273,13 @@ export function MusicListVinyl() {
         <h2><span aria-hidden="true">0{chapter + 1}</span>{heading}</h2>
         {tracks.map(track => <article className="ml-row" key={track.title} aria-label={track.title}>
           <div className="ml-sleeve">
-            <div className="ml-record" aria-hidden="true">
+            <button type="button" className="ml-record" aria-label={'Play vinyl for ' + track.title}
+              aria-haspopup="dialog" onClick={event => open(track, event.currentTarget)}>
               <img alt="" src={musicListAsset(track.record ?? (chapter === 0 ? '152d0.svg' : 'd8a51.svg'))} />
-              <div className="ml-label">
+              <span className="ml-label">
                 <img alt="" src={musicListAsset(track.cover)} loading="lazy" />
-              </div>
-            </div>
+              </span>
+            </button>
             {track.art && <img className="ml-underprint" src={musicListAsset(track.art)} alt="" />}
             <img className={track.roundedCover ? 'ml-cover ml-cover-rounded' : 'ml-cover'}
               src={musicListAsset(track.cover)} alt="" loading="lazy" />
@@ -212,8 +307,8 @@ export function MusicListVinyl() {
       onKeyDown={event => {
         if (event.key !== 'Tab') return
         const first = closeButton.current!
-        const lastPlatform = controls.current?.lastElementChild as HTMLElement | null
-        const last = controls.current?.inert ? first : lastPlatform ?? first
+        const links = event.currentTarget.querySelectorAll<HTMLElement>('a[href]:not([inert] a)')
+        const last = links[links.length - 1] ?? first
         const current = document.activeElement
         if (event.shiftKey ? current === first : current === last) {
           event.preventDefault()
@@ -227,19 +322,28 @@ export function MusicListVinyl() {
         onClick={() => close.current?.()}>×</button>
       <div className="ml-disc-stage" ref={stage}>
         <div className="ml-platforms" ref={controls}>
-          {platforms.map(platform => {
-            const href = selection?.track.links?.[platform.id]
-            const contents = <>
+          {choices.map((platform, index) => {
+            const angle = index * 360 / choices.length
+            const radians = angle * Math.PI / 180
+            return <a key={platform.id} className="ml-platform" data-platform={platform.id}
+              style={{ left: 50 + 33 * Math.sin(radians) + '%', top: 50 - 33 * Math.cos(radians) + '%' }}
+              href={platform.href} target="_blank" rel="noopener noreferrer"
+              onClick={event => { event.preventDefault(); choose.current?.(event.currentTarget, angle) }}
+              onAuxClick={event => {
+                if (event.button !== 1) return
+                event.preventDefault()
+                choose.current?.(event.currentTarget, angle)
+              }}>
               <img src={musicListAsset(platform.icon)} alt="" />
               <span>{platform.name}</span>
-              {!href && <small>Unavailable</small>}
-            </>
-            return href
-              ? <a key={platform.id} className="ml-platform" data-platform={platform.id} href={href} target="_blank" rel="noopener noreferrer">{contents}</a>
-              : <span key={platform.id} className="ml-platform" data-platform={platform.id} role="link" aria-disabled="true" tabIndex={0}>{contents}</span>
+            </a>
           })}
         </div>
         <h2 id="vinyl-title" className="ml-caption" dir="auto" lang={selection?.track.language}>{selection?.track.title}</h2>
+        <div className="ml-platform-status" aria-live="polite">
+          {fallback ? <a href={fallback.href}>Continue to {fallback.name} in this tab ↗</a> :
+            choices.length === 0 && 'No verified listening links for this track.'}
+        </div>
       </div>
     </dialog>
   </>

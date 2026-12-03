@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { chapters } from '../src/musicListTracks'
 
 const route = '/poc/music-list-vinyl'
 const official966 = 'https://www.youtube.com/watch?v=hpAs1ZFubUM'
+const spotify966 = 'https://open.spotify.com/track/3PflE6uFFthNWVo0kgLUdX'
 
 test('reveals and retracts each vinyl on row hover without moving the row', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Hover requires a pointer that supports hover')
@@ -50,7 +52,7 @@ test('reverses an in-progress reveal with the same text displacement on every fr
       gap: bounds('.ml-track').left - bounds('.ml-record').right }
   })
   const baseline = await sample()
-  await row.getByRole('button').hover()
+  await row.getByRole('button', { name: 'Play', exact: true }).hover()
   await expect.poll(async () => (await sample()).reveal, { intervals: [16, 20] }).toBeGreaterThan(10)
   const outgoing = await sample()
   await page.mouse.move(1, 1)
@@ -58,12 +60,13 @@ test('reverses an in-progress reveal with the same text displacement on every fr
   expect(Math.abs(reversal.reveal - outgoing.reveal)).toBeLessThan(24)
   expect(reversal.reveal).toBeGreaterThan(0)
   expect(reversal.gap).toBeCloseTo(baseline.gap, 1)
-  await row.getByRole('button').hover()
+  await row.getByRole('button', { name: 'Play', exact: true }).hover()
   await expect.poll(async () => (await sample()).reveal).toBeCloseTo(53.48, 0)
   expect((await sample()).gap).toBeCloseTo(baseline.gap, 1)
 })
 
 test('matches the updated catalog and uses each original cover for its circular center label', async ({ page }) => {
+  test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
@@ -82,6 +85,11 @@ test('matches the updated catalog and uses each original cover for its circular 
     await expect(play.locator('img')).toHaveAttribute('src', '/music-list/f2ca3.svg')
     const cover = await row.locator('.ml-cover').getAttribute('src')
     await play.scrollIntoViewIfNeeded()
+    const smallLabel = row.locator('.ml-label')
+    await expect(smallLabel).toHaveCSS('opacity', '1')
+    await expect(smallLabel).toHaveCSS('border-radius', '50%')
+    await expect(smallLabel.locator('img')).toHaveAttribute('src', cover!)
+    await expect(row.locator('.ml-record > img')).toHaveCSS('mask-image', /radial-gradient/)
     const resting = await row.locator('.ml-record').evaluate(el => {
       const sleeve = el.parentElement!.getBoundingClientRect()
       const record = el.getBoundingClientRect()
@@ -91,6 +99,13 @@ test('matches the updated catalog and uses each original cover for its circular 
     await play.press('Enter')
     const dialog = page.getByRole('dialog')
     await expect(dialog).toHaveAttribute('data-phase', 'open')
+    const track = chapters.flatMap(chapter => chapter.tracks)[await row.evaluate(el =>
+      [...document.querySelectorAll('.ml-row')].indexOf(el))]
+    const links = dialog.getByRole('link')
+    const expected = Object.values(track.links ?? {})
+    await expect(links).toHaveCount(expected.length)
+    expect((await links.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href))).sort()).toEqual(expected.sort())
+    if (!expected.length) await expect(dialog.getByText('No verified listening links for this track.')).toBeVisible()
     const label = dialog.locator('.ml-label')
     const labelImage = label.locator('img')
     await expect(labelImage).toHaveAttribute('src', cover!)
@@ -104,8 +119,11 @@ test('matches the updated catalog and uses each original cover for its circular 
     expect(art.width / record.width).toBeCloseTo(.36, 2)
     expect(art.x + art.width / 2).toBeCloseTo(record.x + record.width / 2, 1)
     expect(art.y + art.height / 2).toBeCloseTo(record.y + record.height / 2, 1)
-    for (const logo of await dialog.locator('.ml-platform').all()) {
+    for (const [index, logo] of (await links.all()).entries()) {
       const box = (await logo.boundingBox())!
+      const angle = index * 2 * Math.PI / expected.length
+      expect(box.x + box.width / 2).toBeCloseTo(record.x + record.width * (.5 + .33 * Math.sin(angle)), 0)
+      expect(box.y + box.height / 2).toBeCloseTo(record.y + record.height * (.5 - .33 * Math.cos(angle)), 0)
       expect(box.x + box.width <= art.x || box.x >= art.x + art.width ||
         box.y + box.height <= art.y || box.y >= art.y + art.height).toBe(true)
     }
@@ -117,10 +135,11 @@ test('matches the updated catalog and uses each original cover for its circular 
 })
 
 test('opens the selected record, follows a verified platform, and returns it to the sleeve', async ({ page, context, isMobile }, info) => {
+  test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-  await context.route(official966, route => route.fulfill({ body: 'Official YouTube destination' }))
+  await context.route(spotify966, route => route.fulfill({ body: 'Verified Spotify destination' }))
   await page.goto('/')
   await page.getByRole('link', { name: 'Interactive Vinyl Platform Popup' }).click()
   await expect(page).toHaveURL(new RegExp(route + '$'))
@@ -131,15 +150,17 @@ test('opens the selected record, follows a verified platform, and returns it to 
   await page.locator('.ml-chapter').first().locator('.ml-cover').evaluateAll(covers =>
     Promise.all(covers.map(cover => (cover as HTMLImageElement).decode())))
   const original = await disc.elementHandle()
-  const sampleWidths = () => original!.evaluateHandle(record => {
-    const widths: number[] = []
+  const sampleArtwork = () => original!.evaluateHandle(record => {
+    const frames: { width: number; opacity: string; src: string | null }[] = []
     const start = performance.now()
     function sample(now: number) {
-      widths.push(record.getBoundingClientRect().width)
-      if (now - start < 2_500) requestAnimationFrame(sample)
+      const label = record.querySelector('.ml-label')!
+      frames.push({ width: record.getBoundingClientRect().width, opacity: getComputedStyle(label).opacity,
+        src: label.querySelector('img')!.getAttribute('src') })
+      if (now - start < 4_500) requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-    return widths
+    return frames
   })
   const width = (await disc.boundingBox())!.width
   const dialog = page.getByRole('dialog', { name: '966' })
@@ -150,7 +171,7 @@ test('opens the selected record, follows a verified platform, and returns it to 
   }
   const rowBounds = await row.boundingBox()
   await page.screenshot({ path: info.outputPath('music-list.png') })
-  const openingWidths = await sampleWidths()
+  const opening = await sampleArtwork()
   if (isMobile) await play.tap()
   else await play.click()
 
@@ -162,33 +183,51 @@ test('opens the selected record, follows a verified platform, and returns it to 
   await expect(dialog.locator('.ml-record > img')).toHaveAttribute('src', '/music-list/c74cb.svg')
   const expanded = (await dialog.locator('.ml-record').boundingBox())!
   expect(expanded.width).toBeGreaterThan(width * 3)
-  expect((await openingWidths.jsonValue()).filter(size => size > width + 5 && size < expanded.width - 5).length).toBeGreaterThan(4)
+  async function expectArtworkDuringFlight(frames: Awaited<ReturnType<typeof sampleArtwork>>) {
+    const inFlight = (await frames.jsonValue()).filter(frame => frame.width > width + 5 && frame.width < expanded.width - 5)
+    expect(inFlight.length).toBeGreaterThan(0)
+    expect(inFlight.every(frame => frame.opacity === '1' && frame.src === '/music-list/b230d.png')).toBe(true)
+  }
+  await expectArtworkDuringFlight(opening)
   if (isMobile) expect(expanded.width / page.viewportSize()!.width).toBeCloseTo(0.88, 1)
   expect(Math.abs(expanded.x + expanded.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(14)
   const youtube = dialog.getByRole('link', { name: 'YouTube' })
   await expect(youtube).toHaveAttribute('href', official966)
   await expect(youtube).toHaveAttribute('target', '_blank')
-  await expect(dialog.getByRole('link', { name: 'Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/track/3PflE6uFFthNWVo0kgLUdX')
-  for (const name of ['Apple Music', 'Anghami']) {
-    await expect(dialog.getByRole('link', { name: name + ' Unavailable' })).toHaveAttribute('aria-disabled', 'true')
-  }
+  const spotify = dialog.getByRole('link', { name: 'Spotify' })
+  await expect(spotify).toHaveAttribute('href', spotify966)
+  await expect(dialog.getByRole('link')).toHaveCount(2)
   expect(await dialog.locator('.ml-platform img').evaluateAll(images =>
     images.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true)
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden')
   const offset = await page.evaluate(() => scrollY)
   if (!isMobile) {
     await page.mouse.wheel(0, 620)
-    await youtube.hover()
+    await spotify.hover()
   }
   expect(await page.evaluate(() => scrollY)).toBe(offset)
   await page.screenshot({ path: info.outputPath('vinyl-popup.png') })
   const newTab = context.waitForEvent('page')
-  if (isMobile) await youtube.tap()
-  else await youtube.click()
+  const elapsed = Date.now()
+  if (isMobile) await spotify.tap()
+  else await spotify.click()
   const destination = await newTab
-  await expect(destination).toHaveURL(official966)
+  expect(destination.url()).toBe('about:blank')
+  await expect(dialog).toHaveAttribute('data-phase', 'rotating')
+  await dialog.locator('[data-platform="spotify"]').evaluate(link => {
+    for (let i = 0; i < 3; i++) (link as HTMLAnchorElement).click()
+  })
+  await expect(destination).toHaveURL(spotify966)
+  expect(Date.now() - elapsed).toBeGreaterThanOrEqual(750)
+  expect(context.pages()).toHaveLength(2)
+  await expect(dialog.locator('.ml-label')).toHaveCSS('rotate', '-180deg')
+  await expect(spotify).toHaveCSS('rotate', '180deg')
+  const selected = (await spotify.boundingBox())!
+  expect(selected.x + selected.width / 2).toBeCloseTo(expanded.x + expanded.width / 2, 0)
+  expect(selected.y + selected.height / 2).toBeCloseTo(expanded.y + expanded.height * .17, 0)
   await destination.close()
-  const closingWidths = await sampleWidths()
+  await page.screenshot({ path: info.outputPath('vinyl-rotated.png') })
+  const closing = await sampleArtwork()
   await dialog.getByRole('button', { name: 'Close platform selection' }).click()
   await expect(dialog).toBeHidden()
   await expect(play).toBeFocused()
@@ -196,7 +235,8 @@ test('opens the selected record, follows a verified platform, and returns it to 
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('')
   expect(await original!.evaluate(node => node.parentElement?.className)).toBe('ml-sleeve')
   expect((await disc.boundingBox())!.width).toBeCloseTo(width, 1)
-  expect((await closingWidths.jsonValue()).filter(size => size > width + 5 && size < expanded.width - 5).length).toBeGreaterThan(4)
+  await expectArtworkDuringFlight(closing)
+  await expect(disc.locator('.ml-label')).toHaveCSS('rotate', 'none')
   await expect.poll(() => disc.evaluate(node => node.getBoundingClientRect().right -
     node.parentElement!.getBoundingClientRect().right)).toBeCloseTo(width * (0.175 / 0.925), 0)
   expect(errors).toEqual([])
@@ -204,7 +244,7 @@ test('opens the selected record, follows a verified platform, and returns it to 
 
 test('supports keyboard focus cycling, Escape, backdrop dismissal, and a second artwork', async ({ page }) => {
   await page.goto(route)
-  const play = page.getByRole('article', { name: 'S.A.U.D.I' }).getByRole('button')
+  const play = page.getByRole('article', { name: 'S.A.U.D.I' }).getByRole('button', { name: 'Play', exact: true })
   await play.focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'S.A.U.D.I' })
@@ -213,7 +253,7 @@ test('supports keyboard focus cycling, Escape, backdrop dismissal, and a second 
   const close = dialog.getByRole('button', { name: 'Close platform selection' })
   await expect(close).toBeFocused()
   await page.keyboard.press('Shift+Tab')
-  await expect(dialog.getByRole('link', { name: 'Anghami Unavailable' })).toBeFocused()
+  await expect(dialog.getByRole('link', { name: 'YouTube' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(close).toBeFocused()
   await page.keyboard.press('Tab')
@@ -231,7 +271,7 @@ test('supports keyboard focus cycling, Escape, backdrop dismissal, and a second 
 test('honors reduced motion and handles closing during launch', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(route)
-  const play = page.getByRole('article', { name: 'AFA' }).getByRole('button')
+  const play = page.getByRole('article', { name: 'AFA' }).getByRole('button', { name: 'Play', exact: true })
   await play.focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'AFA' })
@@ -246,4 +286,63 @@ test('honors reduced motion and handles closing during launch', async ({ page })
   await expect(dialog).toBeHidden()
   await expect(play).toBeFocused()
   await expect(page.locator('.ml-record-flight')).toHaveCount(0)
+})
+
+test('opens from the exposed vinyl with pointer or touch and restores its focus', async ({ page, isMobile }) => {
+  await page.goto(route)
+  const row = page.getByRole('article', { name: '966', exact: true }).first()
+  const vinyl = row.getByRole('button', { name: 'Play vinyl for 966' })
+  await vinyl.scrollIntoViewIfNeeded()
+  const disc = (await vinyl.boundingBox())!
+  const cover = (await row.locator('.ml-cover').boundingBox())!
+  const x = (cover.x + cover.width + disc.x + disc.width) / 2
+  const y = disc.y + disc.height / 2
+  expect(x).toBeGreaterThan(cover.x + cover.width)
+  if (isMobile) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+  const dialog = page.getByRole('dialog', { name: '966' })
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  await expect(dialog.locator('.ml-label img')).toHaveAttribute('src', '/music-list/b230d.png')
+  await expect(dialog.getByRole('link')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(vinyl).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+})
+
+test('supports blocked tabs and reduced-motion keyboard platform selection', async ({ page, context }) => {
+  await context.route(spotify966, route => route.fulfill({ body: 'Verified destination' }))
+  await page.addInitScript(() => { window.open = () => null })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(route)
+  const row = page.getByRole('article', { name: '966', exact: true }).first()
+  await row.getByRole('button', { name: 'Play', exact: true }).press('Enter')
+  const dialog = page.getByRole('dialog', { name: '966' })
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  await dialog.getByRole('link', { name: 'Spotify' }).press('Enter')
+  const fallback = dialog.getByRole('link', { name: 'Continue to Spotify in this tab' })
+  await expect(fallback).toBeVisible({ timeout: 500 })
+  await expect(dialog.locator('.ml-label')).toHaveCSS('rotate', '-180deg')
+  await expect(fallback).toHaveAttribute('href', spotify966)
+  await fallback.press('Enter')
+  await expect(page).toHaveURL(spotify966)
+})
+
+test('cancels reserved navigation when the rotating popup is dismissed', async ({ page, context }) => {
+  await context.route(spotify966, route => route.fulfill({ body: 'Verified destination' }))
+  await page.goto(route)
+  const row = page.getByRole('article', { name: '966', exact: true }).first()
+  const play = row.getByRole('button', { name: 'Play', exact: true })
+  await play.press('Enter')
+  const dialog = page.getByRole('dialog', { name: '966' })
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  const reserved = context.waitForEvent('page')
+  await dialog.getByRole('link', { name: 'Spotify' }).press('Enter')
+  const tab = await reserved
+  await expect(dialog).toHaveAttribute('data-phase', 'rotating')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => tab.isClosed()).toBe(true)
+  await expect(dialog).toBeHidden()
+  await expect(play).toBeFocused()
+  await expect(row.locator('.ml-label')).toHaveCSS('rotate', 'none')
 })

@@ -147,7 +147,7 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
 
 .ml-sleeve { position: relative; isolation: isolate; width: var(--cover-size); aspect-ratio: 1; }
 .ml-cover, .ml-underprint, .ml-star { position: absolute; pointer-events: none; }
-.ml-cover { z-index: 1; }
+.ml-cover { z-index: 1; pointer-events: auto; }
 .ml-star { z-index: 2; }
 .ml-underprint { z-index: -1; }
 .ml-cover, .ml-underprint { inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
@@ -160,17 +160,21 @@ a.ml-pill:hover, button.ml-pill:hover { background: #ffffff1a; }
   left: 0;
   width: 92.5%;
   aspect-ratio: 1;
+  border-radius: 50%;
   transform: translateX(calc(var(--cover-size) * .25 + var(--ml-shift)));
-  pointer-events: none;
 }
 
+.ml-record:focus-visible { outline-offset: 3px; }
 .ml-record img { display: block; width: 100%; height: 100%; }
+/* The original groove artwork contains an embedded blue label. */
+.ml-record > img { mask-image: radial-gradient(circle closest-side, transparent 0 31%, #000 32%); }
 .ml-label {
   position: absolute;
   inset: 32%;
   overflow: hidden;
   border-radius: 50%;
-  opacity: 0;
+  background: #0a0a0a;
+  pointer-events: none;
 }
 .ml-label img { object-fit: cover; }
 @media (hover: hover) {
@@ -266,7 +270,11 @@ a.ml-story:hover { background: #b91929; }
   transform-origin: top left;
 }
 
-.ml-platforms { position: absolute; inset: 0; }
+.ml-platforms {
+  position: absolute;
+  inset: 0;
+  rotate: var(--ml-angle, 0deg);
+}
 .ml-platform {
   position: absolute;
   display: grid;
@@ -278,6 +286,7 @@ a.ml-story:hover { background: #b91929; }
   padding: 4px;
   border-radius: 8px;
   translate: -50% -50%;
+  rotate: calc(0deg - var(--ml-angle, 0deg));
   color: #fff;
   font-size: clamp(10px, 2.6vw, 13px);
   font-weight: 600;
@@ -296,13 +305,19 @@ a.ml-story:hover { background: #b91929; }
 }
 .ml-platform[data-platform='anghami'] img { border-radius: 22%; }
 
-.ml-platform small { color: #ddd; font-size: .9em; font-weight: 400; }
 a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
-.ml-platform[data-platform='youtube'] { top: 16%; left: 50%; }
-.ml-platform[data-platform='spotify'] { top: 50%; left: 83%; }
-.ml-platform[data-platform='apple'] { top: 84%; left: 50%; }
-.ml-platform[data-platform='anghami'] { top: 50%; left: 17%; }
 .ml-platforms[inert] .ml-platform { pointer-events: none; }
+
+.ml-platform-status {
+  position: absolute;
+  top: 76%;
+  left: 19%;
+  right: 19%;
+  color: #ddd;
+  font-size: clamp(11px, 3vw, 14px);
+  text-align: center;
+}
+.ml-platform-status:has(a) { top: calc(100% + 42px); pointer-events: auto; }
 
 .ml-caption {
   position: absolute;

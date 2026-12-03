@@ -20,7 +20,7 @@ a{color:inherit}
 .feet::before,.feet::after{content:'';position:absolute;bottom:0;width:9%;height:3%;border-radius:0 0 8px 8px;background:#191919}
 .feet::before{left:6%}.feet::after{right:6%}
 .layer{position:absolute;display:block}
-img.layer{pointer-events:none}
+img.layer,.platter-markings{pointer-events:none}
 .tattoos{opacity:.75}
 .lip{position:absolute;inset:91.35% 0 1.77%;border-radius:0 0 3.31% 3.31% / 0 0 75% 75%;background:linear-gradient(#4a4a4a,#2b2b2b);display:flex;align-items:center;gap:.65em;padding-left:4.5%;font-size:clamp(6px,.8vw,11px);font-weight:800;letter-spacing:.22em}
 .lip i{background:#888;border-radius:50%;width:.54em;height:.54em}

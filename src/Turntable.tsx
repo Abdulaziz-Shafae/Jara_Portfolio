@@ -3,8 +3,6 @@ import type { CSSProperties, PointerEvent, RefObject } from 'react'
 import { asset } from './tracks'
 
 const layers = [
-  ['7bca3.svg', 33, 31, 372, 372],
-  ['95139.png', 42.3, 40.3, 353.4, 353.4],
   ['ba1f4.svg', 53.46, 51.46, 331.08, 331.08],
   ['2fbd1.svg', 458.16, 15.53, 79.68, 79.68],
   ['74732.svg', 483.66, 41.03, 28.685, 28.685],
@@ -13,6 +11,10 @@ const layers = [
 ] as const
 
 const record = { x: 53.46, y: 51.46, diameter: 331.08 }
+const platterSize = 372
+const platterCenter = platterSize / 2
+const tickCount = 158
+const tickAngles = Array.from({ length: tickCount }, (_, index) => index * 360 / tickCount)
 const armBox = { x: 333.36, y: 6.91, width: 204.073, height: 332.397 }
 const pivot = { x: armBox.x + armBox.width * 0.802, y: armBox.y + armBox.height * 0.164 }
 // Center of the red stylus tip in the mounted artwork, after its 28° rotation.
@@ -118,6 +120,14 @@ export function Turntable({ platter, arm, playing, showHint, gold, busy, detache
     <div className="body" />
     <img className="layer tattoos" style={box(-18, -14, 702, 474)} src={asset('f9716.png')} alt="" />
     <div className="lip"><i /> JARA · SOUND SYSTEM</div>
+    <svg className="layer platter-markings" aria-hidden="true" viewBox={`0 0 ${platterSize} ${platterSize}`}
+      style={box(record.x + record.diameter / 2 - platterCenter, record.y + record.diameter / 2 - platterCenter, platterSize, platterSize)}>
+      <image href={asset('7bca3.svg')} width={platterSize} height={platterSize} />
+      <g stroke="#2b2b2b" strokeWidth="2.5">
+        {tickAngles.map(angle => <line key={angle} x1={platterCenter} y1="9.3" x2={platterCenter} y2="15.3"
+          transform={`rotate(${angle} ${platterCenter} ${platterCenter})`} />)}
+      </g>
+    </svg>
     {layers.map(([file, x, y, w, h]) =>
       <img key={file} className="layer" style={box(x, y, w, h)} src={asset(file)} alt="" />)}
     <div className="platter-overlay layer" ref={platter} style={box(record.x, record.y, record.diameter, record.diameter)} aria-hidden="true">

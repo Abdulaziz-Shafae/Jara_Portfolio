@@ -7,6 +7,7 @@ test('reveals and retracts each vinyl on row hover without moving the row', asyn
   test.skip(isMobile, 'Hover requires a pointer that supports hover')
   test.setTimeout(60_000)
   await page.goto(route)
+  await page.evaluate(() => document.fonts.ready)
   await expect(page.getByRole('article')).toHaveCount(14)
   for (const row of await page.getByRole('article').all()) {
     await row.scrollIntoViewIfNeeded()
@@ -38,6 +39,7 @@ test('reveals and retracts each vinyl on row hover without moving the row', asyn
 test('reverses an in-progress reveal with the same text displacement on every frame', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Hover requires a pointer that supports hover')
   await page.goto(route)
+  await page.evaluate(() => document.fonts.ready)
   const row = page.getByRole('article', { name: '966', exact: true }).first()
   await row.scrollIntoViewIfNeeded()
   await page.mouse.move(1, 1)

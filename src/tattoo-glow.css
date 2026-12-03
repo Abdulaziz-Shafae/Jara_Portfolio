@@ -3,11 +3,11 @@
 .tattoo-filter{position:absolute}
 .tattoo-glow{
   opacity:0;
-  mask-image:radial-gradient(circle var(--glow-radius) at var(--glow-x, 50%) var(--glow-y, 50%),black, #000b 35%, #0004 72%, transparent);
+  mask-image:radial-gradient(circle var(--glow-radius) at var(--glow-x, 50%) var(--glow-y, 50%),black, #000b var(--glow-stop-inner), #0004 var(--glow-stop-outer), transparent);
   transition:opacity var(--glow-fade) ease-out;
 }
 .tattoo-glow[data-active=true]{opacity:var(--glow-intensity);transition-duration:95ms}
-.tattoo-diffusion{filter:drop-shadow(0 0 var(--glow-diffusion) var(--glow-color));transition:filter 180ms ease}
+.tattoo-diffusion{filter:drop-shadow(0 0 var(--glow-diffusion) color-mix(in srgb,var(--glow-color) var(--glow-shadow-opacity),transparent));transition:filter 180ms ease}
 .tattoo-strokes{background:var(--glow-color);mask:var(--tattoo-image) center/cover no-repeat;transition:background-color 180ms ease}
 @media(prefers-reduced-motion:reduce){
   .tattoo-glow,.tattoo-diffusion,.tattoo-strokes{transition:none}

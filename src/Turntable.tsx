@@ -51,6 +51,7 @@ interface Props {
   arm: RefObject<HTMLButtonElement | null>
   playing: boolean
   showHint: boolean
+  gold: boolean
   busy: boolean
   detached: boolean
   volume: number
@@ -62,7 +63,7 @@ interface Props {
   onSeekEnd: () => void
 }
 
-export function Turntable({ platter, arm, playing, showHint, busy, detached, volume, setVolume, onToggle, onStartStop,
+export function Turntable({ platter, arm, playing, showHint, gold, busy, detached, volume, setVolume, onToggle, onStartStop,
   onSeekStart, onSeekMove, onSeekEnd }: Props) {
   const gesture = useRef<{ id: number; x: number; y: number; bearing: number; rotation: number; dragging: boolean }>(null)
   const suppressClick = useRef(false)
@@ -75,6 +76,7 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
 
   function start(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0 || busy || detached) return
+    event.currentTarget.dataset.held = 'true'
     suppressClick.current = false
     const matrix = new DOMMatrix(getComputedStyle(event.currentTarget).transform)
     gesture.current = {
@@ -104,6 +106,7 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
     const active = gesture.current
     if (!active || active.id !== event.pointerId) return
     gesture.current = null
+    delete event.currentTarget.dataset.held
     if (active.dragging) {
       delete event.currentTarget.dataset.dragging
       onSeekEnd()
@@ -134,7 +137,7 @@ export function Turntable({ platter, arm, playing, showHint, busy, detached, vol
       <input aria-label="Volume knob" type="range" min="0" max="100" value={Math.round(volume * 100)}
         onChange={event => setVolume(Number(event.currentTarget.value) / 100)} />
     </div>
-    <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint}
+    <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint} data-gold={gold}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
       onClick={event => { if (event.detail === 0 || !suppressClick.current) onToggle() }}
       aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>

@@ -56,7 +56,7 @@ test('seeks both ways through the playable grooves and restores transport state'
     expect(rate).toBeLessThan(260)
   }
 
-  async function drag(fraction: number | null, wasPlaying = false, keepSpinning = false) {
+  async function drag(fraction: number | null, keepSpinning = false) {
     await deckFrame.scrollIntoViewIfNeeded()
     const deck = (await deckFrame.boundingBox())!
     const from = await gripPoint()
@@ -83,6 +83,8 @@ test('seeks both ways through the playable grooves and restores transport state'
     }
     await expect(arm).toHaveAttribute('data-dragging', 'true')
     await expect(music).toHaveAttribute('data-mode', 'paused')
+    await expect(arm).toHaveCSS('animation-name', 'none')
+    await expect(grip).toHaveCSS('filter', /sepia\(0\.9\)/)
     await expect.poll(async () => Math.abs(await rotation() - target)).toBeLessThan(.012)
     if (fraction !== null) {
       await expect.poll(async () => Math.abs(Number(await progress.inputValue()) - 180 * fraction)).toBeLessThan(fraction === 0 ? 5 : 3)
@@ -98,21 +100,30 @@ test('seeks both ways through the playable grooves and restores transport state'
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     else await page.mouse.up()
     await expect(arm).not.toHaveAttribute('data-dragging')
-    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : wasPlaying ? 'playing' : 'paused')
+    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : 'playing')
+    if (fraction !== null) {
+      expect(Math.abs(Number(await progress.inputValue()) - 180 * fraction)).toBeLessThan(5)
+      await expect(stop).toHaveText('STOP')
+      await expect(led).toHaveAttribute('data-lit', 'true')
+    }
     if (fraction === null) {
       await expect.poll(rotation).toBeCloseTo(rest, 3)
       await expect(progress).toHaveValue(heldTime)
     }
   }
 
-  for (const fraction of [0, .25, .5, .75, 1, .5]) await drag(fraction)
+  for (const fraction of [0, .25, .5, .75, 1]) await drag(fraction)
+  await expect(music).toHaveAttribute('data-mode', 'stopped')
+  await expect.poll(rotation).toBeCloseTo(rest, 3)
+  await drag(.5)
   await clickArm()
-  await expect(music).toHaveAttribute('data-mode', 'playing')
-  await drag(.25, true, true)
+  await expect(music).toHaveAttribute('data-mode', 'paused')
+  await expect.poll(rotation).toBeCloseTo(rest, 3)
+  await drag(.25)
   const resumedAt = Number(await progress.inputValue())
   await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(resumedAt + .2)
   const reflectionBox = await sheen.boundingBox()
-  await drag(null, true, true)
+  await drag(null, true)
   await expect(stop).toHaveText('START')
   await expect(led).toHaveAttribute('data-lit', 'false')
   await expectSpinning()
@@ -124,9 +135,7 @@ test('seeks both ways through the playable grooves and restores transport state'
   }
   await page.screenshot({ path: 'test-results/reflection-' + info.project.name + '.png', fullPage: true })
 
-  await drag(.75, false, true)
-  await expect(stop).toHaveText('START')
-  await stop.click()
+  await drag(.75, true)
   await expect(stop).toHaveText('STOP')
   await expect(led).toHaveAttribute('data-lit', 'true')
   await stop.click()
@@ -149,4 +158,36 @@ test('seeks both ways through the playable grooves and restores transport state'
   await page.getByRole('button', { name: 'Eject' }).click()
   await expect(music).toHaveAttribute('data-mode', 'ejected')
   await expect(sheen).toBeHidden()
+})
+
+test('gold attention wiggles independently until the first tonearm interaction', async ({ page }, info) => {
+  await page.goto('/poc/vinyl-player')
+  const arm = page.locator('.tonearm')
+  const art = arm.locator('img')
+  const music = page.locator('.music')
+  const progress = page.getByRole('slider', { name: 'Playback progress' })
+  await expect(arm).toHaveAttribute('data-gold', 'true')
+  await expect(art).toHaveCSS('filter', /sepia\(0\.9\)/)
+  await expect(arm).toHaveCSS('animation-duration', '4s')
+  const transform = await arm.evaluate(el => getComputedStyle(el).transform)
+  await expect.poll(() => arm.evaluate(el => getComputedStyle(el).rotate)).not.toMatch(/^0deg$/)
+  await expect(music).toHaveAttribute('data-mode', 'idle')
+  await expect(progress).toHaveValue('0')
+  await expect(arm).toHaveCSS('transform', transform)
+  await expect.poll(() => arm.evaluate(el => getComputedStyle(el).rotate)).toBe('0deg')
+  await expect.poll(() => arm.evaluate(el => getComputedStyle(el).rotate)).not.toMatch(/^0deg$/)
+  await page.screenshot({ path: 'test-results/gold-' + info.project.name + '.png', fullPage: true })
+  if (info.project.name === 'desktop') {
+    await art.hover({ force: true })
+    await expect(art).toHaveCSS('filter', /brightness\(1\.15\)/)
+    await arm.press('Enter')
+  } else await art.tap({ force: true })
+  await expect(music).toHaveAttribute('data-mode', 'playing')
+  await expect(arm).toHaveAttribute('data-gold', 'false')
+  await expect(arm).toHaveCSS('animation-name', 'none')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await expect(arm).toHaveAttribute('data-hint', 'true')
+  await expect(arm).toHaveCSS('animation-name', 'none')
 })

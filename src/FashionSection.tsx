@@ -1,12 +1,7 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
+import { GlowSettings, useGlowSettings } from './GlowSettings'
 import { TattooGlow } from './TattooGlow'
 import './fashion.css'
-
-const colors = [
-  { name: 'Silver White', value: '#EEEEEE' },
-  { name: 'JARA Red', value: '#E52336' },
-  { name: 'Electric Blue', value: '#3366FF' },
-]
 
 const products = [
   { file: 'ec1ea.png', alt: 'Model in black streetwear seated on a red bench' },
@@ -17,17 +12,14 @@ const products = [
 
 export function FashionSection() {
   const section = useRef<HTMLElement>(null)
-  const [color, setColor] = useState(colors[0].value)
+  const controls = useGlowSettings()
+  const { color, radius, brightness, softness, bloom } = controls.settings
 
   return <main>
-    <div className="glow-controls" role="group" aria-label="Experimental glow color">
-      {colors.map(swatch => <button key={swatch.value} type="button" aria-label={swatch.name}
-        title={swatch.name} aria-pressed={color === swatch.value} onClick={() => setColor(swatch.value)}>
-        <span style={{ backgroundColor: swatch.value }} />
-      </button>)}
-    </div>
+    <GlowSettings {...controls} />
     <section ref={section} className="fashion" aria-labelledby="fashion-title">
-      <TattooGlow surface={section} image="/fashion/41c1a.png" color={color} sourceOpacity={0.1} />
+      <TattooGlow surface={section} image="/fashion/41c1a.png" color={color} sourceOpacity={0.1}
+        radius={radius} intensity={brightness / 100} softness={softness / 100} diffusion={bloom / 10} />
       <div className="fashion-content">
         <div className="section-label"><span>10</span><span>//</span><span>FASHION</span><hr /></div>
         <header className="fashion-heading">

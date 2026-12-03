@@ -11,11 +11,12 @@ interface Props {
   fadeOutMs?: number
   trackingMs?: number
   diffusion?: number
+  softness?: number
   sourceOpacity?: number
 }
 
 export function TattooGlow({ surface, image, color, radius = 130, intensity = 0.85,
-  fadeOutMs = 400, trackingMs = 38, diffusion = 3, sourceOpacity = 1 }: Props) {
+  fadeOutMs = 400, trackingMs = 38, diffusion = 3, softness = 0.5, sourceOpacity = 1 }: Props) {
   const layer = useRef<HTMLDivElement>(null)
   const alphaFilter = useId()
 
@@ -127,6 +128,9 @@ export function TattooGlow({ surface, image, color, radius = 130, intensity = 0.
   const style = {
     '--tattoo-image': `url("${image}")`, '--glow-color': color, '--glow-radius': radius + 'px',
     '--glow-intensity': intensity, '--glow-fade': fadeOutMs + 'ms', '--glow-diffusion': diffusion + 'px',
+    '--glow-stop-inner': (softness <= 0.5 ? 98 - 126 * softness : 70 * (1 - softness)) + '%',
+    '--glow-stop-outer': (softness <= 0.5 ? 99 - 54 * softness : 72 - 54 * (softness - 0.5)) + '%',
+    '--glow-shadow-opacity': Math.min(100, 100 * diffusion / 3) + '%',
   } as CSSProperties
 
   return <div className="tattoo-background" style={style} aria-hidden="true">

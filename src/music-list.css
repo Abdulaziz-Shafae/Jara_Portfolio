@@ -321,6 +321,9 @@ a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
   font-size: clamp(11px, 3vw, 14px);
   text-align: center;
 }
+.ml-platform-status[data-fallback] { top: calc(100% + 42px); left: 0; right: 0; }
+.ml-platform-retry { pointer-events: auto; padding: 5px 12px; }
+.ml-platform-status[inert] .ml-platform-retry { pointer-events: none; }
 
 .ml-caption {
   position: absolute;
@@ -355,6 +358,7 @@ a.ml-platform:is(:hover, :focus-visible) { scale: 1.09; background: #ffffff1a; }
   .ml-platform { font-size: 9px; min-width: 48px; min-height: 37px; gap: 1px; padding: 2px; }
   .ml-platform img { width: 18px; height: 18px; }
   .ml-caption { top: calc(100% + 4px); }
+  .ml-platform-status[data-fallback] { top: calc(100% + 24px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

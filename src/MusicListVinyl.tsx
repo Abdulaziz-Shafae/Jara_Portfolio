@@ -10,6 +10,14 @@ type Selection = {
   record: HTMLElement
 }
 
+function openPlatformTab(href: string) {
+  const tab = window.open(href, '_blank')
+  if (!tab) return false
+  // Keep a handle for blocked-popup detection and detach the opener before the URL loads.
+  tab.opener = null
+  return true
+}
+
 export function MusicListVinyl() {
   const dialog = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -19,7 +27,9 @@ export function MusicListVinyl() {
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const close = useRef<(() => void) | null>(null)
   const choose = useRef<((link: HTMLAnchorElement, angle: number) => void) | null>(null)
+  const retry = useRef<(() => void) | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [fallbackName, setFallbackName] = useState<string | null>(null)
   const choices = selection ? platforms.flatMap(platform => {
     const href = selection.track.links?.[platform.id]
     return href ? [{ ...platform, href }] : []
@@ -27,6 +37,7 @@ export function MusicListVinyl() {
 
   function open(track: MusicListTrack, trigger: HTMLButtonElement) {
     if (active.current) return
+    setFallbackName(null)
     const sleeve = trigger.closest('article')!.querySelector<HTMLElement>('.ml-sleeve')!
     active.current = { track, trigger, sleeve, record: sleeve.querySelector<HTMLElement>('.ml-record')! }
     setSelection(active.current)
@@ -79,10 +90,14 @@ export function MusicListVinyl() {
       window.clearTimeout(hold)
       rotation?.kill()
       highlighted?.removeAttribute('data-selected')
+      retry.current = null
     }
 
     choose.current = (link, position) => {
-      if (closing || popup.dataset.phase !== 'open') return
+      if (closing || popup.dataset.phase !== 'open' || highlighted === link) return
+      highlighted?.removeAttribute('data-selected')
+      retry.current = null
+      setFallbackName(null)
       const href = link.href
       const delta = shortest(-position - turn.angle)
       const target = turn.angle + delta
@@ -97,8 +112,18 @@ export function MusicListVinyl() {
         link.dataset.selected = ''
         popup.dataset.phase = 'holding'
         hold = window.setTimeout(() => {
-          popup.dataset.phase = 'navigating'
-          window.location.assign(href)
+          if (closing || popup.dataset.phase !== 'holding') return
+          if (!openPlatformTab(href)) {
+            retry.current = () => {
+              if (!retry.current || !openPlatformTab(href)) return
+              retry.current = null
+              finishButton.focus({ preventScroll: true })
+              setFallbackName(null)
+            }
+            setFallbackName(link.textContent!.trim())
+          }
+          platformControls.inert = false
+          popup.dataset.phase = 'open'
         }, 500)
       }
 
@@ -109,11 +134,6 @@ export function MusicListVinyl() {
           onUpdate: paintRotation, onComplete: holdPosition })
       }
     }
-
-    function restoreAfterBack(event: PageTransitionEvent) {
-      if (event.persisted && popup.dataset.phase === 'navigating') close.current?.()
-    }
-    window.addEventListener('pageshow', restoreAfterBack)
 
     function moveToStage(bounds: DOMRect) {
       const target = discStage.getBoundingClientRect()
@@ -203,7 +223,6 @@ export function MusicListVinyl() {
     }
 
     return () => {
-      window.removeEventListener('pageshow', restoreAfterBack)
       opening.kill()
       returning?.kill()
       cancelNavigation()
@@ -280,8 +299,8 @@ export function MusicListVinyl() {
       onKeyDown={event => {
         if (event.key !== 'Tab') return
         const first = closeButton.current!
-        const links = event.currentTarget.querySelectorAll<HTMLElement>('a[href]:not([inert] a)')
-        const last = links[links.length - 1] ?? first
+        const actions = event.currentTarget.querySelectorAll<HTMLElement>('a[href]:not([inert] a), .ml-platform-retry:not([inert] button)')
+        const last = actions[actions.length - 1] ?? first
         const current = document.activeElement
         if (event.shiftKey ? current === first : current === last) {
           event.preventDefault()
@@ -300,7 +319,7 @@ export function MusicListVinyl() {
             const radians = angle * Math.PI / 180
             return <a key={platform.id} className="ml-platform" data-platform={platform.id}
               style={{ left: 50 + 33 * Math.sin(radians) + '%', top: 50 - 33 * Math.cos(radians) + '%' }}
-              href={platform.href}
+              href={platform.href} target="_blank" rel="noopener noreferrer"
               onClick={event => { event.preventDefault(); choose.current?.(event.currentTarget, angle) }}
               onAuxClick={event => {
                 if (event.button !== 1) return
@@ -313,8 +332,12 @@ export function MusicListVinyl() {
           })}
         </div>
         <h2 id="vinyl-title" className="ml-caption" dir="auto" lang={selection?.track.language}>{selection?.track.title}</h2>
-        <div className="ml-platform-status" aria-live="polite">
-          {choices.length === 0 && 'No verified listening links for this track.'}
+        <div className="ml-platform-status" data-fallback={fallbackName ? '' : undefined} aria-live="polite">
+          {fallbackName
+            ? <button type="button" className="ml-pill ml-platform-retry" onClick={() => retry.current?.()}>
+                Open {fallbackName} ↗
+              </button>
+            : choices.length === 0 && 'No verified listening links for this track.'}
         </div>
       </div>
     </dialog>

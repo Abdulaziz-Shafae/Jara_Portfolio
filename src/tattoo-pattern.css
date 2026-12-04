@@ -3,14 +3,19 @@
   inset: 0;
   overflow: hidden;
   outline: none;
+  background: #0a0a0a;
 }
 
 .tattoo-pattern__surface {
   position: absolute;
   inset: 0;
-  background-position: center;
-  background-repeat: repeat;
-  transition: background-size 140ms ease-out;
+  /* Match the resting Fashion artwork's midtone and baked-in ink opacity. */
+  background: #757464;
+  opacity: 0.1;
+  mask-mode: alpha;
+  mask-position: center;
+  mask-repeat: repeat;
+  transition: mask-size 140ms ease-out;
 }
 
 .tattoo-pattern__controls {

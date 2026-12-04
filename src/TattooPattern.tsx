@@ -56,8 +56,8 @@ export function TattooPattern() {
           className="tattoo-pattern__surface"
           aria-hidden="true"
           style={{
-            backgroundImage: `url(${tileUrl})`,
-            backgroundSize: `${tile.width * zoom / 100}px ${tile.height * zoom / 100}px`,
+            maskImage: `url(${tileUrl})`,
+            maskSize: `${tile.width * zoom / 100}px ${tile.height * zoom / 100}px`,
           }}
         />
       )}

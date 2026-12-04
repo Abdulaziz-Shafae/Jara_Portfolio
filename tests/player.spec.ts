@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+const audioOrigin = 'https://pub-e3e7d5ad35914c7f92be11355fa1b577.r2.dev'
+
 test('spins silently, travels between real slots and shares transport state', async ({ page }, info) => {
   test.setTimeout(90000)
   const errors: string[] = []
@@ -19,7 +21,7 @@ test('spins silently, travels between real slots and shares transport state', as
   const initial = await angle()
   await expect.poll(angle).not.toBe(initial)
   await expect(progress).toHaveValue('0')
-  await expect(page.getByText('SIMULATED')).toBeVisible()
+  await expect(page.getByText('AUDIO', { exact: true })).toBeVisible()
   await page.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())))
   await page.screenshot({ path: 'test-results/' + info.project.name + '-idle.png', fullPage: true })
   const tonearm = page.locator('.tonearm')
@@ -150,7 +152,8 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
     const expected = 331.08 * (0.48 - 0.195 * percent)
     await expect.poll(async () => Math.abs(await radius() - expected)).toBeLessThan(1.5)
   }
-  const seek = (percent: number) => progress.fill(String(180 * percent))
+  const duration = () => progress.evaluate((input: HTMLInputElement) => Number(input.max))
+  const seek = async (percent: number) => progress.fill(String(await duration() * percent))
 
   await expect(transport).toHaveText('START')
   await expect(arm).toHaveAttribute('data-hint', 'true')
@@ -206,21 +209,19 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(transport).toHaveText('STOP')
   await expectGroove(0)
 
-  // A seek to 100% lands at the inner groove. A backward seek cancels runout.
-  await seek(1)
+  // Check the inner groove before seeking away from the end.
+  await seek(0.99)
   await expectGroove(1)
   await seek(0.75)
   await expectGroove(0.75)
   await expect(transport).toHaveText('STOP')
-  // Let the playback clock reach the end on its own from the final second.
+  // Let native playback reach the end on its own.
   await seek(0.995)
-  await expect(progress).toHaveValue('180')
   await expectGroove(1)
-  await expect(music).toHaveAttribute('data-mode', 'playing')
   await expect(music).toHaveAttribute('data-mode', 'stopped')
   await expect.poll(angle).toBe(rest)
   await expect(transport).toHaveText('START')
-  await expect(progress).toHaveValue('180')
+  expect(Math.abs(Number(await progress.inputValue()) - await duration())).toBeLessThan(0.11)
   expect(errors).toEqual([])
 })
 
@@ -260,6 +261,28 @@ test('synchronizes the deck indicators with playback', async ({ page }) => {
 })
 
 test('keeps all six original covers circular in the crate, in flight and on the deck', async ({ page }, info) => {
+  const requests = new Set<string>()
+  const verified: Record<string, number> = {}
+  await page.addInitScript(() => {
+    const elements: HTMLAudioElement[] = []
+    Object.assign(window, { vinylTestAudio: elements })
+    window.Audio = new Proxy(window.Audio, {
+      construct(target, args: ConstructorParameters<typeof Audio>) {
+        const element = new target(...args)
+        elements.push(element)
+        return element
+      },
+    })
+  })
+  const readAudio = () => page.evaluate(() => {
+    const elements = (window as Window & { vinylTestAudio: HTMLAudioElement[] }).vinylTestAudio
+    const audio = elements[0]
+    return { count: elements.length, source: new URL(audio.currentSrc).pathname,
+      paused: audio.paused, time: audio.currentTime, duration: audio.duration }
+  })
+  page.on('request', request => {
+    if (request.url().startsWith(audioOrigin + '/')) requests.add(new URL(request.url()).pathname)
+  })
   test.setTimeout(60000)
   await page.goto('/poc/vinyl-player')
   const expectCircular = async (position: 'crate' | 'flight' | 'deck') => {
@@ -290,18 +313,49 @@ test('keeps all six original covers circular in the crate, in flight and on the 
   await page.screenshot({ path: 'test-results/' + info.project.name + '-refined-idle.png', fullPage: true })
   const mounted = new Set(await expectCircular('deck'))
   const inCrate = new Set(await expectCircular('crate'))
-  for (const title of ['مدرسة الروابي', 'Lowkey', 'Asil', 'عربية', '966', 'DAWARAN']) {
-    await page.getByRole('button', { name: 'Play ' + title, exact: true }).click()
+  const allowed = new Set(['/dawaran.mp3'])
+  await expect.poll(() => [...requests]).toEqual([...allowed])
+  expect(await readAudio()).toMatchObject({ count: 1, source: '/dawaran.mp3', paused: true, time: 0 })
+  for (const [title, file] of [
+    ['AlRawabi Anthem Remix', 'alrawabi'], ['Lowkey', 'lowkey'], ['Asil', 'asli'],
+    ['3ARABIYA', '3arabiya'], ['966', '966'], ['DAWARAN', 'dawaran'],
+  ]) {
+    const slot = page.getByRole('button', { name: 'Play ' + title, exact: true })
+    await expect(slot.locator('.slot-title')).toHaveText(title)
+    await slot.click()
     await expect(page.locator('.disc[data-position=flight]')).toHaveCount(1)
     await expectCircular('flight')
     await expect(page.locator('.music')).toHaveAttribute('data-mode', 'playing')
-    for (const source of await expectCircular('deck')) mounted.add(source)
-    for (const source of await expectCircular('crate')) inCrate.add(source)
-    if (title === 'مدرسة الروابي') {
+    const source = '/' + file + '.mp3'
+    allowed.add(source)
+    expect([...requests].sort()).toEqual([...allowed].sort())
+    await expect.poll(async () => (await readAudio()).time).toBeGreaterThan(0.15)
+    const audio = await readAudio()
+    expect(audio).toMatchObject({ count: 1, source, paused: false })
+    expect(audio.duration).toBeGreaterThan(1)
+    verified[file] = audio.duration
+    await expect(page.locator('.meta-text strong')).toHaveText(title)
+    await expect(page.getByRole('button', { name: title + ' on turntable', exact: true })).toBeDisabled()
+    for (const artwork of await expectCircular('deck')) mounted.add(artwork)
+    for (const artwork of await expectCircular('crate')) inCrate.add(artwork)
+    if (title === 'AlRawabi Anthem Remix') {
       await expect(page.locator('.deck-led circle')).toHaveCSS('fill', 'rgb(255, 41, 66)')
       await page.screenshot({ path: 'test-results/' + info.project.name + '-refined-playing.png', fullPage: true })
     }
   }
   expect(mounted.size).toBe(6)
   expect(inCrate).toEqual(mounted)
+  console.log(info.project.name + ' R2 durations (seconds): ' + JSON.stringify(verified))
+})
+
+test('can retry when the selected audio request fails', async ({ page }) => {
+  const url = audioOrigin + '/dawaran.mp3'
+  await page.route(url, route => route.abort())
+  await page.goto('/poc/vinyl-player')
+  await expect(page.getByRole('status')).toContainText('Audio could not load')
+  await expect(page.locator('.deck-led')).toHaveAttribute('data-lit', 'false')
+  await page.unroute(url)
+  await page.getByRole('button', { name: 'START', exact: true }).click()
+  await expect(page.locator('.deck-led')).toHaveAttribute('data-lit', 'true')
+  await expect.poll(async () => Number(await page.getByRole('slider', { name: 'Playback progress' }).inputValue())).toBeGreaterThan(0.15)
 })

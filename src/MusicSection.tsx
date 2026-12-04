@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { BackToLab } from './BackToLab'
-import { Playback } from './audio'
+import { getPlayback } from './audio'
 import { Controls } from './Controls'
 import { grooveAngle, restAngle, Turntable } from './Turntable'
 import { asset, tracks } from './tracks'
@@ -81,13 +81,12 @@ export function MusicSection() {
   const [armUsed, setArmUsed] = useState(false)
   const [volume, setVolume] = useState(0.8)
   const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(tracks[firstTrack].duration)
+  const [duration, setDuration] = useState(0)
   const [visible, setVisible] = useState(false)
   const [status, setStatus] = useState('')
 
   useLayoutEffect(() => {
-    const player = new Playback()
-    player.load(tracks[firstTrack])
+    const player = getPlayback()
     player.setVolume(0.8)
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const motor = { speed: 0 }
@@ -108,7 +107,10 @@ export function MusicSection() {
     let motorTween: gsap.core.Tween | undefined
     const seekMotion = { offset: 0 }
     let seekTween: gsap.core.Tween | undefined
-    let endReachedAt: number | null = null
+    let runout: gsap.core.Tween | undefined
+    let playbackRequest = 0
+    let wantsPlayback = false
+    let playbackReady = false
     const armElement = arm.current!
     gsap.set(armElement, { rotation: restAngle })
     const rotateArm = gsap.quickSetter(armElement, 'rotation', 'deg')
@@ -176,11 +178,12 @@ export function MusicSection() {
     function finish() {
       locked = false
       setBusy(false)
+      if (playbackReady) changeMode('playing')
     }
 
     function begin() {
       locked = true
-      endReachedAt = null
+      runout?.kill()
       seekTween?.kill()
       seekMotion.offset = 0
       setBusy(true)
@@ -196,29 +199,47 @@ export function MusicSection() {
         .to(armElement, { scale: 1, duration: 0.1 * time }, at + 0.30 * time)
     }
 
-    async function startPlayback(restartAtEnd = true) {
+    function pausePlayback() {
+      wantsPlayback = false
+      playbackReady = false
+      playbackRequest++
+      player.pause()
+    }
+
+    function playbackFailed() {
+      pausePlayback()
+      if (locked) {
+        timeline?.kill()
+        gsap.set(armElement, { scale: 1 })
+        finish()
+      }
+      setMotor(0, 0.44)
+      armOnRecord = false
+      gsap.to(armElement, { rotation: restAngle, duration: motion.matches ? 0 : 0.28 })
+      changeMode('paused')
+      setStatus('Audio could not start. Press Play to try again.')
+    }
+
+    async function startPlayback() {
+      const request = ++playbackRequest
+      wantsPlayback = true
+      setStatus('Loading audio…')
       try {
-        await player.play(restartAtEnd)
-        if (!disposed) {
-          changeMode('playing')
+        await player.play()
+        if (!disposed && request === playbackRequest) {
+          playbackReady = true
+          if (!locked) changeMode('playing')
+          setStatus('')
         }
       } catch {
-        if (!disposed) {
-          if (restartAtEnd) setMotor(0, 0.44)
-          armOnRecord = false
-          gsap.to(armElement, { rotation: restAngle, duration: motion.matches ? 0 : 0.28 })
-          changeMode('paused')
-          setStatus('Audio could not start. Press Play to try again.')
-        }
-      } finally {
-        if (!disposed) finish()
+        if (!disposed && request === playbackRequest) playbackFailed()
       }
     }
 
     function halt(stop: boolean) {
       if (selected === null || locked || armSeek) return
       const sequence = begin()
-      player.pause()
+      pausePlayback()
       if (stop) player.seek(0)
       setCurrentTime(player.time)
       setMotor(0, 0.55)
@@ -231,18 +252,19 @@ export function MusicSection() {
     function toggle(fromArm = false) {
       if (selected === null || locked || armSeek) return
       if (fromArm) setArmUsed(true)
-      if (state === 'playing') {
+      if (wantsPlayback || state === 'playing') {
         halt(false)
         return
       }
       const sequence = begin()
-      if (player.time >= player.duration) {
+      if (player.ended) {
         player.seek(0)
         setCurrentTime(0)
       }
       setMotor(config.rpm, 0.44)
       moveArm(sequence, grooveAngle(player.time, player.duration), 0)
-      sequence.call(() => { void startPlayback() })
+      sequence.call(finish)
+      void startPlayback()
     }
 
     function select(next: number | null) {
@@ -251,7 +273,7 @@ export function MusicSection() {
       const previous = selected
       armOnRecord = false
       const time = motion.matches ? 0 : 1
-      player.pause()
+      pausePlayback()
       changeMode('switching')
       setMotor(0, 0.36)
       moveArm(sequence, restAngle, 0)
@@ -291,18 +313,23 @@ export function MusicSection() {
         setDuration(player.duration)
         setMotor(config.rpm, 0.42)
       }, [], needleAt)
-      moveArm(sequence, grooveAngle(0, tracks[next].duration), needleAt)
-      sequence.call(() => { void startPlayback() })
+      moveArm(sequence, grooveAngle(0, 0), needleAt)
+      sequence.call(() => {
+        finish()
+        void startPlayback()
+      })
     }
 
     controller.current = {
-      toggle, startStop: () => state === 'playing' ? halt(true) : toggle(), select,
+      toggle, startStop: () => wantsPlayback || state === 'playing' ? halt(true) : toggle(), select,
       step: delta => select((lastSelected + delta + tracks.length) % tracks.length),
       seek: time => {
         if (locked || armSeek || selected === null) return
+        const wasEnded = player.ended
         player.seek(time)
         setCurrentTime(player.time)
-        endReachedAt = null
+        runout?.kill()
+        if (wasEnded && wantsPlayback && time < player.duration) void startPlayback()
         if (state !== 'playing') {
           if (armOnRecord) rotateArm(grooveAngle(player.time, player.duration))
           return
@@ -319,12 +346,13 @@ export function MusicSection() {
       setVolume: value => { player.setVolume(value); setVolume(value) },
       startArmSeek: () => {
         if (locked || armSeek || selected === null || player.duration <= 0) return false
-        player.pause()
+        pausePlayback()
         armSeek = { time: player.time, onGroove: false }
         setCurrentTime(armSeek.time)
         seekTween?.kill()
         seekMotion.offset = 0
-        endReachedAt = null
+        runout?.kill()
+        setStatus('')
         setArmUsed(true)
         changeMode('paused')
         return true
@@ -352,9 +380,8 @@ export function MusicSection() {
           sequence.call(finish)
           return
         }
-        begin()
         setMotor(config.rpm, 0.44)
-        void startPlayback(false)
+        void startPlayback()
       },
     }
 
@@ -373,37 +400,43 @@ export function MusicSection() {
       }
     })
     visibility.observe(section.current!)
-    const clock = window.setInterval(() => {
-      if (state === 'playing' && !locked && !armSeek) {
-        const time = player.time
-        const duration = player.duration
-        setCurrentTime(time)
-        setDuration(duration)
-        if (duration > 0 && time >= duration) {
-          endReachedAt ??= performance.now()
-          if (performance.now() - endReachedAt >= 650) {
+    const unsubscribe = player.subscribe(event => {
+      setDuration(player.duration)
+      if (!armSeek) setCurrentTime(player.time)
+      if (event.type === 'waiting' && wantsPlayback) setStatus('Buffering audio…')
+      if (event.type === 'playing' && wantsPlayback) setStatus('')
+      if (event.type === 'error' && state === 'idle' && !wantsPlayback) {
+        setStatus('Audio could not load. Press Play to try again.')
+      } else if (event.type === 'error' && state !== 'switching') {
+        playbackFailed()
+      }
+      if (event.type === 'ended') {
+        runout = gsap.delayedCall(0.65, () => {
+          if (!locked && !armSeek && player.ended) {
             const sequence = begin()
-            player.pause()
+            pausePlayback()
             changeMode('stopped')
             armOnRecord = false
             setMotor(0, 0.55)
             moveArm(sequence, restAngle, 0)
             sequence.call(finish)
           }
-        }
+        })
       }
-    }, 120)
+    })
+    player.load(tracks[firstTrack])
 
     return () => {
       disposed = true
       controller.current = null
+      unsubscribe()
       player.load(null)
       timeline?.kill()
       motorTween?.kill()
       seekTween?.kill()
       gsap.killTweensOf(armElement)
       gsap.ticker.remove(spin)
-      clearInterval(clock)
+      runout?.kill()
       resize.disconnect()
       visibility.disconnect()
     }
@@ -439,7 +472,7 @@ export function MusicSection() {
               aria-label={track === index ? item.title + ' on turntable' : 'Play ' + item.title}
               onClick={() => controller.current?.select(index)}>
               <span className="slot-circle" ref={element => { slots.current[index] = element }} />
-              <span dir="auto">{item.title}</span>
+              <span className="slot-title" dir="auto">{item.title}</span>
             </button>)}
           </div>
         </section>

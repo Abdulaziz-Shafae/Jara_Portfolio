@@ -1,54 +1,57 @@
 import type { Track } from './tracks'
 
-export class Playback {
+const mediaEvents = ['loadedmetadata', 'durationchange', 'timeupdate', 'seeking',
+  'seeked', 'waiting', 'playing', 'pause', 'ended', 'error'] as const
+
+class Playback {
   private media = new Audio()
-  private started: number | null = null
-  private position = 0
   private track: Track | null = null
 
-  get duration() {
-    const actual = this.media.duration
-    return this.track?.audio && Number.isFinite(actual) ? actual : this.track?.duration ?? 0
+  constructor() {
+    this.media.preload = 'metadata'
   }
 
-  get time() {
-    if (this.track?.audio) return this.media.currentTime
-    const elapsed = this.started === null ? 0 : (performance.now() - this.started) / 1000
-    return Math.min(this.position + elapsed, this.duration)
+  get duration() {
+    return Number.isFinite(this.media.duration) ? this.media.duration : 0
+  }
+
+  get time() { return this.media.currentTime }
+  get paused() { return this.media.paused }
+  get ended() { return this.media.ended }
+
+  subscribe(listener: (event: Event) => void) {
+    mediaEvents.forEach(event => this.media.addEventListener(event, listener))
+    return () => mediaEvents.forEach(event => this.media.removeEventListener(event, listener))
   }
 
   load(track: Track | null) {
+    if (track === this.track) return
     this.pause()
     this.track = track
-    this.position = 0
-    if (track?.audio) this.media.src = track.audio
+    if (track) this.media.src = track.audio
     else this.media.removeAttribute('src')
     this.media.load()
   }
 
-  async play(restartAtEnd = true) {
-    if (!restartAtEnd && this.time >= this.duration) return
-    if (this.time >= this.duration) this.seek(0)
-    if (this.track?.audio) await this.media.play()
-    else this.started = performance.now()
+  play() {
+    // Reload a resource that failed so an explicit retry can recover.
+    if (this.media.error) this.media.load()
+    if (this.ended) this.seek(0)
+    return this.media.play()
   }
 
-  pause() {
-    this.position = this.time
-    this.started = null
-    this.media.pause()
-  }
+  pause() { this.media.pause() }
 
   seek(time: number) {
-    const position = Math.max(0, Math.min(time, this.duration))
-    if (this.track?.audio) this.media.currentTime = position
-    else {
-      this.position = position
-      if (this.started !== null) this.started = performance.now()
-    }
+    if (this.duration > 0) this.media.currentTime = Math.max(0, Math.min(time, this.duration))
   }
 
-  setVolume(volume: number) {
-    this.media.volume = volume
-  }
+  setVolume(volume: number) { this.media.volume = volume }
+}
+
+let player: Playback | undefined
+
+// The media element is independent of the turntable and can be shared by future routes.
+export function getPlayback() {
+  return player ??= new Playback()
 }

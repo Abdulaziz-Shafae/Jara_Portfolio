@@ -35,7 +35,7 @@ export function Controls(props: Props) {
         <strong aria-live="polite">{track?.title ?? 'No record loaded'}</strong>
         {track && <span>Produced by JARA</span>}
       </div>
-      <span className="preview">{track?.audio ? 'AUDIO' : 'SIMULATED'}</span>
+      {track && <span className="preview">AUDIO</span>}
       <div className="equalizer" data-playing={playing} aria-hidden="true"><i /><i /><i /><i /></div>
     </div>
     <div className="progress">

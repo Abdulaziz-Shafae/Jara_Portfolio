@@ -100,6 +100,7 @@ input[type=range]{accent-color:var(--red)}
 .slot:nth-child(n+4){top:51.55%}
 .slot:nth-child(4){left:15.1%}.slot:nth-child(5){left:45.63%}.slot:nth-child(6){left:76.12%;top:50.54%}
 .slot-circle{width:100%;aspect-ratio:1;border-radius:50%}
+.slot-title{min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:center}
 .slot[data-empty=true]{color:var(--blue)}
 .slot[data-empty=true] .slot-circle{background:url('/music/5eda9.png') center/contain no-repeat}
 .disc{position:absolute;top:0;left:0;width:332px;height:332px;border-radius:50%;transform-origin:0 0;pointer-events:none;visibility:hidden}
@@ -136,5 +137,8 @@ input[type=range]{accent-color:var(--red)}
   .slot{font-size:11px}
   .stop,.lip{font-size:clamp(7px,1.65vw,12px)}
   .deck-label{font-size:clamp(5px,1.2vw,8px)}
+}
+@media(max-width:389px){
+  .slots{aspect-ratio:560/465}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

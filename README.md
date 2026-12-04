@@ -19,7 +19,7 @@ The Playwright suite uses Microsoft Edge by default and an emulated touch viewpo
 
 Each record has one persistent element. During a swap, GSAP moves it between measured crate and platter anchors. ResizeObserver updates those anchors, and IntersectionObserver suspends the spinning record and equalizer when the section leaves the viewport. The motor speed and swap timing are in `src/MusicSection.tsx`.
 
-All six entries currently use silent simulation with a provisional three-minute duration. Add authorized URLs to the `audio` fields in `src/tracks.ts` to use the HTML Audio engine. Track timing then follows the media metadata. If a browser rejects delayed playback, the player returns the arm and offers a retry through Play. Before shipping audio, verify delayed playback and volume on target mobile browsers and mount the playback service above portfolio routes to keep it alive across navigation.
+The six tracks stream from the R2 base URL configured in `src/tracks.ts`. The shared audio element loads metadata for the selected record and starts playback after user interaction. Playback time and duration come from the browser's media element. If a browser rejects playback after a record transfer, press Play or START to retry directly.
 
 ## Hosting
 

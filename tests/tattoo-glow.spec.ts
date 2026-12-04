@@ -6,7 +6,7 @@ test('renders the original Fashion assets and lights only the local tattoo patte
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await page.getByRole('link', { name: 'Interactive Tattoo Glow' }).click()
+  await page.getByRole('link', { name: 'Tattoo Glow', exact: true }).click()
   const fashion = page.locator('.fashion')
   const glow = fashion.locator('.tattoo-glow')
   const tattoos = fashion.locator('.tattoo-base')

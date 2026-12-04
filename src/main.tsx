@@ -5,9 +5,11 @@ import { MusicSection } from './MusicSection'
 import { FashionSection } from './FashionSection'
 import { MusicListVinyl } from './MusicListVinyl'
 import { TattooPattern } from './TattooPattern'
+import { LabIndex } from './LabIndex'
 import './style.css'
 
 const route = location.pathname.replace(/\/$/, '')
+if (!route) document.title = 'JARA — Interactive Lab'
 createRoot(document.getElementById('root')!).render(
   route === '/poc/vinyl-player'
     ? <MusicSection />
@@ -17,10 +19,5 @@ createRoot(document.getElementById('root')!).render(
         ? <MusicListVinyl />
         : route === '/poc/tattoo-pattern'
           ? <TattooPattern />
-      : <main className="index"><h1>JARA</h1>
-        <a href="/poc/vinyl-player">Interactive Vinyl Player ↗</a>
-        <a href="/poc/tattoo-glow">Interactive Tattoo Glow ↗</a>
-        <a href="/poc/music-list-vinyl">Interactive Vinyl Platform Popup ↗</a>
-        <a href="/poc/tattoo-pattern">Infinite Tattoo Pattern ↗</a>
-      </main>,
+          : <LabIndex />,
 )

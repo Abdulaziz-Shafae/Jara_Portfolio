@@ -140,7 +140,7 @@ test('opens the selected record and returns it to the sleeve', async ({ page, is
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   await page.goto('/')
-  await page.getByRole('link', { name: 'Interactive Vinyl Platform Popup' }).click()
+  await page.getByRole('link', { name: 'Vinyl Selector', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(route + '$'))
   const row = page.getByRole('article', { name: '966', exact: true }).first()
   const play = row.getByRole('button', { name: 'Play', exact: true })

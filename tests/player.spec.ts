@@ -113,7 +113,7 @@ test('spins silently, travels between real slots and shares transport state', as
 test('supports switching with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByRole('link', { name: 'Interactive Vinyl Player' }).click()
+  await page.getByRole('link', { name: 'Vinyl Player', exact: true }).click()
   const face = page.locator('[data-track=DAWARAN] .record-face')
   await expect(page.locator('.music')).toHaveAttribute('data-visible', 'true')
   await expect(face).toHaveAttribute('style', 'transform: rotate(0deg)')

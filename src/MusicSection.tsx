@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
+import { BackToLab } from './BackToLab'
 import { Playback } from './audio'
 import { Controls } from './Controls'
 import { grooveAngle, restAngle, Turntable } from './Turntable'
@@ -411,6 +412,7 @@ export function MusicSection() {
   const playing = mode === 'playing'
   const updateVolume = (value: number) => controller.current?.setVolume(value)
   return <main>
+    <BackToLab />
     <section className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title">
       <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr /></div>
       <header className="title">
@@ -445,6 +447,5 @@ export function MusicSection() {
           ref={element => { discs.current[index] = element }} aria-hidden="true"><RecordFace index={index} /></div>)}
       </div>
     </section>
-    <footer className="footer"><a href="/">← POC index</a></footer>
   </main>
 }

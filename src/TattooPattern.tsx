@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { BackToLab } from './BackToLab'
 import './tattoo-pattern.css'
 
 const tileUrl = '/tattoo-pattern/inf.png'
@@ -61,6 +62,7 @@ export function TattooPattern() {
           }}
         />
       )}
+      {!hidden && <BackToLab />}
       {tileFailed && <p className="tattoo-pattern__status" role="status">The tattoo pattern image could not be loaded.</p>}
       {!hidden && (
         <section className="tattoo-pattern__controls" aria-label="Pattern controls">

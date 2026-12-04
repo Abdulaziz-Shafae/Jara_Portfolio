@@ -25,7 +25,7 @@
   display: grid;
   gap: 8px;
   width: min(300px, calc(100% - 24px));
-  max-height: calc(100% - 24px);
+  max-height: calc(100% - 80px);
   overflow: auto;
   padding: 12px;
   border: 1px solid #454545;

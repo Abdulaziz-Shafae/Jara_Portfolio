@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
+import { BackToLab } from './BackToLab'
 import { chapters, musicListAsset, platforms, type MusicListTrack } from './musicListTracks'
 import './music-list.css'
 
@@ -245,7 +246,7 @@ export function MusicListVinyl() {
   return <>
     <main className="music-list" onPointerMove={event => { pointer.current = { x: event.clientX, y: event.clientY } }}>
       <nav className="ml-nav" aria-label="Portfolio">
-        <a className="ml-pill" href="/">← Back</a>
+        <BackToLab />
         <span>JARA</span>
       </nav>
       <header className="ml-hero">

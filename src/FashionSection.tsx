@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { BackToLab } from './BackToLab'
 import { GlowSettings, useGlowSettings } from './GlowSettings'
 import { TattooGlow } from './TattooGlow'
 import './fashion.css'
@@ -16,6 +17,7 @@ export function FashionSection() {
   const { color, radius, brightness, softness, bloom } = controls.settings
 
   return <main>
+    <BackToLab />
     <GlowSettings {...controls} />
     <section ref={section} className="fashion" aria-labelledby="fashion-title">
       <TattooGlow surface={section} image="/fashion/41c1a.png" color={color} sourceOpacity={0.1}
@@ -31,6 +33,5 @@ export function FashionSection() {
         </div>
       </div>
     </section>
-    <footer className="footer"><a href="/">← POC index</a></footer>
   </main>
 }

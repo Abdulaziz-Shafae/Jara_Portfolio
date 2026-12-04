@@ -128,7 +128,6 @@ input[type=range]{accent-color:var(--red)}
 .stage:has(.slot:nth-child(4):hover:not(:disabled)) .disc:nth-of-type(5) .record-face,
 .stage:has(.slot:nth-child(5):hover:not(:disabled)) .disc:nth-of-type(6) .record-face,
 .stage:has(.slot:nth-child(6):hover:not(:disabled)) .disc:nth-of-type(7) .record-face{scale:1.045}
-.footer{padding:30px 5vw 120px;font:12px 'Geist Mono',monospace;color:#aaa}
 @media(max-width:740px){
   .stage{display:block}
   .crate{margin-top:38px}

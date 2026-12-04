@@ -199,6 +199,16 @@ export function MusicSection() {
         .to(armElement, { scale: 1, duration: 0.1 * time }, at + 0.30 * time)
     }
 
+    function parkAtEnd() {
+      const sequence = begin()
+      pausePlayback()
+      changeMode('stopped')
+      armOnRecord = false
+      setMotor(0, 0.55)
+      moveArm(sequence, restAngle, 0)
+      sequence.call(finish)
+    }
+
     function pausePlayback() {
       wantsPlayback = false
       playbackReady = false
@@ -257,12 +267,9 @@ export function MusicSection() {
         return
       }
       const sequence = begin()
-      if (player.ended) {
-        player.seek(0)
-        setCurrentTime(0)
-      }
       setMotor(config.rpm, 0.44)
-      moveArm(sequence, grooveAngle(player.time, player.duration), 0)
+      const position = player.time >= player.duration ? 0 : player.time
+      moveArm(sequence, grooveAngle(position, player.duration), 0)
       sequence.call(finish)
       void startPlayback()
     }
@@ -380,6 +387,10 @@ export function MusicSection() {
           sequence.call(finish)
           return
         }
+        if (time >= player.duration) {
+          parkAtEnd()
+          return
+        }
         setMotor(config.rpm, 0.44)
         void startPlayback()
       },
@@ -410,17 +421,9 @@ export function MusicSection() {
       } else if (event.type === 'error' && state !== 'switching') {
         playbackFailed()
       }
-      if (event.type === 'ended') {
+      if (event.type === 'ended' && wantsPlayback) {
         runout = gsap.delayedCall(0.65, () => {
-          if (!locked && !armSeek && player.ended) {
-            const sequence = begin()
-            pausePlayback()
-            changeMode('stopped')
-            armOnRecord = false
-            setMotor(0, 0.55)
-            moveArm(sequence, restAngle, 0)
-            sequence.call(finish)
-          }
+          if (!locked && !armSeek && player.ended) parkAtEnd()
         })
       }
     })

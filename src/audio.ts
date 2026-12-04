@@ -36,7 +36,7 @@ class Playback {
   play() {
     // Reload a resource that failed so an explicit retry can recover.
     if (this.media.error) this.media.load()
-    if (this.ended) this.seek(0)
+    if (this.duration > 0 && this.time >= this.duration) this.seek(0)
     return this.media.play()
   }
 

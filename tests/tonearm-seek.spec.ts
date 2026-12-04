@@ -7,6 +7,9 @@ test('seeks both ways through the playable grooves and restores transport state'
   const arm = page.locator('.tonearm')
   const grip = arm.locator('img')
   const progress = page.getByRole('slider', { name: 'Playback progress' })
+  const readDuration = () => progress.evaluate((input: HTMLInputElement) => Number(input.max))
+  await expect.poll(readDuration).toBeGreaterThan(1)
+  const duration = await readDuration()
   const deckFrame = page.locator('.deck')
   const face = page.locator('.disc[data-position=deck] .record-face')
   const stop = page.locator('.stop')
@@ -58,6 +61,7 @@ test('seeks both ways through the playable grooves and restores transport state'
 
   async function drag(fraction: number | null, keepSpinning = false) {
     await deckFrame.scrollIntoViewIfNeeded()
+    await expect(arm).toBeEnabled()
     const deck = (await deckFrame.boundingBox())!
     const from = await gripPoint()
     const x = (from.x - deck.x) * 664 / deck.width - pivot.x
@@ -87,10 +91,10 @@ test('seeks both ways through the playable grooves and restores transport state'
     await expect(grip).toHaveCSS('filter', /sepia\(0\.9\)/)
     await expect.poll(async () => Math.abs(await rotation() - target)).toBeLessThan(.012)
     if (fraction !== null) {
-      await expect.poll(async () => Math.abs(Number(await progress.inputValue()) - 180 * fraction)).toBeLessThan(fraction === 0 ? 5 : 3)
+      await expect.poll(async () => Math.abs(Number(await progress.inputValue()) - duration * fraction)).toBeLessThan(fraction === 0 ? 5 : 3)
       const stamp = await progress.getAttribute('aria-valuetext')
       const [minutes, seconds] = stamp!.split(':').map(Number)
-      expect(Math.abs(minutes * 60 + seconds - 180 * fraction)).toBeLessThan(5)
+      expect(Math.abs(minutes * 60 + seconds - duration * fraction)).toBeLessThan(5)
     } else {
       expect(stylusRadius(await rotation())).toBeGreaterThan(331.08 / 2)
     }
@@ -100,11 +104,11 @@ test('seeks both ways through the playable grooves and restores transport state'
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     else await page.mouse.up()
     await expect(arm).not.toHaveAttribute('data-dragging')
-    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : 'playing')
+    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : fraction === 1 ? 'stopped' : 'playing')
     if (fraction !== null) {
-      expect(Math.abs(Number(await progress.inputValue()) - 180 * fraction)).toBeLessThan(5)
-      await expect(stop).toHaveText('STOP')
-      await expect(led).toHaveAttribute('data-lit', 'true')
+      expect(Math.abs(Number(await progress.inputValue()) - duration * fraction)).toBeLessThan(5)
+      await expect(stop).toHaveText(fraction === 1 ? 'START' : 'STOP')
+      await expect(led).toHaveAttribute('data-lit', String(fraction !== 1))
     }
     if (fraction === null) {
       await expect.poll(rotation).toBeCloseTo(rest, 3)

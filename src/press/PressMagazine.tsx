@@ -48,6 +48,8 @@ export function PressMagazine() {
     left: x / 440 * 100 + '%', top: y / 590 * 100 + '%',
     width: width / 440 * 100 + '%', height: height / 590 * 100 + '%',
   })
+  // The printed rules fall at 210, 237, …, 453 in the 440 × 590 artwork.
+  const contentsRow = (row: number) => hotspot(25, 184 + row * 27, 390, 27)
 
   return <main className="press">
     <div aria-hidden="true" className="press-spacer" />
@@ -95,10 +97,10 @@ export function PressMagazine() {
                   onPointerDown={contentsPress} onPointerUp={contentsPress} onPointerCancel={contentsPress}>
                   {pages.slice(2, -1).map((item, row) => <button key={item.number} className="press-hotspot press-contents-row"
                     aria-label={item.title + ', page ' + item.number}
-                    style={hotspot(31, 181 + row * 27, 378, 27)}
+                    style={contentsRow(row)}
                     onClick={() => actions.current?.go(stops.findIndex(stop => stop.includes(item.number)))} />)}
                   <button className="press-hotspot press-contents-row" aria-label="Jamalouki, featured on the back cover"
-                    style={hotspot(31, 181 + 9 * 27, 378, 27)}
+                    style={contentsRow(pages.length - 3)}
                     onClick={() => actions.current?.go(last)} />
                 </nav>}
                 {number === 3 && <a className="press-hotspot" style={hotspot(220, 367, 167, 208)}

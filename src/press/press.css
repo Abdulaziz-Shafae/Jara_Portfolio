@@ -113,29 +113,46 @@
 .press-hotspot:focus-visible { outline: 3px solid #2455ff; outline-offset: 1px; }
 .press-hotspot:hover { background: #2854f31f; }
 .press-contents-row {
-  --contents-ink: #882e32;
+  --contents-ink: #651b32;
+  --contents-tint: rgb(101 27 50 / 16%);
+  border-block: 1px solid transparent;
   border-radius: 0;
+  background-clip: padding-box;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  transition: background-color 120ms ease;
 }
-.press-contents-row:hover { background: transparent; }
+.press-contents-row::before {
+  content: '';
+  position: absolute;
+  inset-block: 18%;
+  inset-inline-start: 1px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--contents-ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.press-contents-row:hover {
+  background-color: transparent;
+  background-clip: padding-box;
+}
 @media (hover: hover) {
   .press-contents-row:hover {
-    background: #882e320c;
-    box-shadow: inset 2px 0 var(--contents-ink);
+    background-color: var(--contents-tint);
   }
+  .press-contents-row:hover::before { opacity: 1; }
 }
 .press-contents-row:focus-visible {
-  background: #882e320c;
+  background-color: var(--contents-tint);
   outline: 2px solid var(--contents-ink);
   outline-offset: -2px;
 }
 .press-contents-row:is(:active, [data-pressed]) {
-  background: #882e321e;
-  box-shadow: inset 3px 0 var(--contents-ink);
+  background-color: rgb(101 27 50 / 23%);
 }
+.press-contents-row:is(:active, [data-pressed])::before { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .press-contents-row { transition: none; }
 }

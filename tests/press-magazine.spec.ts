@@ -157,6 +157,21 @@ test('contents rows show an ink accent on hover, press and keyboard focus', asyn
   const row = page.getByRole('button', { name: 'Mille Arabia, page 4' })
   await expect(row).toBeVisible()
   await expect(row).toHaveCSS('user-select', 'none')
+  const rows = page.getByRole('navigation', { name: 'Contents' }).getByRole('button')
+  await expect(rows).toHaveCount(10)
+  const layout = await rows.evaluateAll(buttons => {
+    const page = buttons[0].closest('article')!.getBoundingClientRect()
+    return buttons.map(button => {
+      const row = button.getBoundingClientRect()
+      return [
+        Math.round((row.left - page.left) / page.width * 440),
+        Math.round((row.top - page.top) / page.height * 590),
+        Math.round(row.width / page.width * 440),
+        Math.round(row.height / page.height * 590),
+      ]
+    })
+  })
+  expect(layout).toEqual(Array.from({ length: 10 }, (_, i) => [25, 184 + i * 27, 390, 27]))
 
   if (isMobile) {
     const bounds = (await row.boundingBox())!
@@ -165,15 +180,19 @@ test('contents rows show an ink accent on hover, press and keyboard focus', asyn
       type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }],
     })
     await expect(row).toHaveAttribute('data-pressed', '')
-    await expect(row).toHaveCSS('background-color', 'rgba(136, 46, 50, 0.118)')
+    await expect(row).toHaveCSS('background-color', 'rgba(101, 27, 50, 0.23)')
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     await expect(row).not.toHaveAttribute('data-pressed', '')
     await cdp.detach()
   } else {
+    for (const item of await rows.all()) {
+      await item.hover()
+      await expect(item).toHaveCSS('background-color', 'rgba(101, 27, 50, 0.16)')
+      expect(await item.evaluate(button => getComputedStyle(button, '::before').opacity)).toBe('1')
+    }
     await row.hover()
-    await expect(row).toHaveCSS('background-color', 'rgba(136, 46, 50, 0.047)')
     await page.mouse.down()
-    await expect(row).toHaveCSS('background-color', 'rgba(136, 46, 50, 0.118)')
+    await expect(row).toHaveCSS('background-color', 'rgba(101, 27, 50, 0.23)')
     await page.mouse.move(0, 0)
     await page.mouse.up()
   }
@@ -181,7 +200,7 @@ test('contents rows show an ink accent on hover, press and keyboard focus', asyn
   await page.keyboard.press('Tab')
   await row.focus()
   await expect(row).toBeFocused()
-  await expect(row).toHaveCSS('outline-color', 'rgb(136, 46, 50)')
+  await expect(row).toHaveCSS('outline-color', 'rgb(101, 27, 50)')
   await expect(row).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('link', { name: /Read article on Mille Arabia/ })).toBeVisible()

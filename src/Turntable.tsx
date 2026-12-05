@@ -14,6 +14,16 @@ const tickCount = 158
 const tickAngles = Array.from({ length: tickCount }, (_, index) => index * 360 / tickCount)
 const armBox = { x: 333.36, y: 6.91, width: 204.073, height: 332.397 }
 const pivot = { x: armBox.x + armBox.width * 0.802, y: armBox.y + armBox.height * 0.164 }
+const restPad = { x: 483.5, y: 356.69, width: 29, height: 22 }
+// The exposed end of the stylus in the mounted artwork, before arm rotation.
+const restContact = { x: 352.98, y: 316.46 }
+const padCenter = { x: restPad.x + restPad.width / 2, y: restPad.y + restPad.height / 2 }
+const restX = padCenter.x - pivot.x
+const restY = padCenter.y - pivot.y
+const contactX = restContact.x - pivot.x
+const contactY = restContact.y - pivot.y
+export const restAngle = (Math.atan2(restY, restX) - Math.atan2(contactY, contactX)) * 180 / Math.PI
+export const restScale = Math.hypot(restX, restY) / Math.hypot(contactX, contactY)
 // Center of the red stylus tip in the mounted artwork, after its 28° rotation.
 const stylus = { x: 355.6, y: 313.9 }
 const armLength = Math.hypot(stylus.x - pivot.x, stylus.y - pivot.y)
@@ -24,7 +34,6 @@ const centerDistance = Math.hypot(centerX, centerY)
 const centerBearing = Math.atan2(centerY, centerX)
 const outerGroove = record.diameter * 0.48
 const innerGroove = record.diameter * 0.285
-export const restAngle = -29
 
 export function grooveAngle(currentTime: number, duration: number) {
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
@@ -132,7 +141,7 @@ export function Turntable({ platter, arm, playing, showHint, gold, busy, detache
       <img className="spindle" src={asset('d9cbf.svg')} alt="" />
     </div>
     <div className="pivot-base layer" style={box(pivot.x - 33.18, pivot.y - 33.18, 66.36, 66.36)} />
-    <div className="arm-rest layer" style={box(483.5, 356.69, 29, 22)} />
+    <div className="arm-rest layer" style={box(restPad.x, restPad.y, restPad.width, restPad.height)} />
     <div className="deck-led layer" style={box(583.46, 94.39, 15, 15)} data-lit={playing} aria-hidden="true">
       <svg viewBox="0 0 19 19">
         <circle cx="9.5" cy="9.5" r="8" />

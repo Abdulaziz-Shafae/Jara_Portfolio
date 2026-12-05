@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectTonearmSeated } from './tonearm-pad'
 
 const audioOrigin = 'https://pub-e3e7d5ad35914c7f92be11355fa1b577.r2.dev'
 
@@ -158,6 +159,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(transport).toHaveText('START')
   await expect(arm).toHaveAttribute('data-hint', 'true')
   const rest = await angle()
+  await expectTonearmSeated(page)
   if (info.project.name === 'mobile') {
     await grip.tap()
   } else {
@@ -193,6 +195,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(transport).toHaveText('START')
   const pausedAt = await progress.inputValue()
   await expect.poll(angle).toBe(rest)
+  await expectTonearmSeated(page)
   await expect(progress).toHaveValue(pausedAt)
   await transport.click()
   await expect(transport).toHaveText('STOP')
@@ -203,6 +206,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(progress).toHaveValue('0')
   await expect(transport).toHaveText('START')
   await expect.poll(angle).toBe(rest)
+  await expectTonearmSeated(page)
   await page.getByRole('button', { name: 'Play Lowkey' }).click()
   await expect(transport).toBeDisabled()
   await transport.evaluate((button: HTMLButtonElement) => button.click())
@@ -220,6 +224,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expectGroove(1)
   await expect(music).toHaveAttribute('data-mode', 'stopped')
   await expect.poll(angle).toBe(rest)
+  await expectTonearmSeated(page)
   await expect(transport).toHaveText('START')
   expect(Math.abs(Number(await progress.inputValue()) - await duration())).toBeLessThan(0.11)
   expect(errors).toEqual([])

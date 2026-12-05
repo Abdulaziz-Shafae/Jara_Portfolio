@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { restAngle } from '../src/Turntable'
 
 type Cue = { id: number; seconds: number; loop: boolean; resting: boolean; scale: number; flight: number; loaded: string | undefined }
 type Probe = { cues: Cue[]; stops: number[]; scratchRates: number[] }
 
 async function probeAudio(page: Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript(parkedAngle => {
     const log: Probe = { cues: [], stops: [], scratchRates: [] }
     Object.assign(window, { soundProbe: log })
     const ids = new WeakMap<AudioBufferSourceNode, number>()
@@ -27,7 +28,7 @@ async function probeAudio(page: Page) {
       ids.set(this, id)
       log.cues.push({
         id, seconds: this.buffer!.duration, loop: this.loop,
-        resting: Math.abs(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 29) < 0.01,
+        resting: Math.abs(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI - parkedAngle) < 0.01,
         scale: Math.hypot(matrix.a, matrix.b),
         flight: document.querySelectorAll('.disc[data-position=flight]').length,
         loaded: document.querySelector<HTMLElement>('.platter-overlay')?.dataset.loaded,
@@ -38,7 +39,7 @@ async function probeAudio(page: Page) {
       log.stops.push(ids.get(this)!)
       return stop.apply(this, args)
     }
-  })
+  }, restAngle)
   return () => page.evaluate(() => (window as Window & { soundProbe: Probe }).soundProbe)
 }
 

@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { BackToLab } from './BackToLab'
 import { getPlayback } from './audio'
 import { Controls } from './Controls'
-import { grooveAngle, restAngle, Turntable } from './Turntable'
+import { grooveAngle, restAngle, restScale, Turntable } from './Turntable'
 import { asset, tracks } from './tracks'
 import { readEffects, saveEffects, TurntableEffects } from './turntableEffects'
 import { VinylEffectsSettings } from './VinylEffectsSettings'
@@ -119,7 +119,7 @@ export function MusicSection() {
     let wantsPlayback = false
     let playbackReady = false
     const armElement = arm.current!
-    gsap.set(armElement, { rotation: restAngle })
+    gsap.set(armElement, { rotation: restAngle, scale: restScale })
     const rotateArm = gsap.quickSetter(armElement, 'rotation', 'deg')
 
     function measure() {
@@ -208,11 +208,12 @@ export function MusicSection() {
 
     function moveArm(sequence: gsap.core.Timeline, rotation: number, at: number) {
       const time = motion.matches ? 0 : 1
+      const parked = rotation === restAngle
       sequence.call(() => setContact(false), [], at)
         .to(armElement, { scale: 1.025, duration: 0.07 * time }, at)
         .to(armElement, { rotation, duration: 0.23 * time, ease: config.ease }, at + 0.07 * time)
-        .to(armElement, { scale: 1, duration: 0.1 * time }, at + 0.30 * time)
-      if (rotation !== restAngle) sequence.call(() => setContact(true), [], at + 0.4 * time)
+        .to(armElement, { scale: parked ? restScale : 1, duration: 0.1 * time }, at + 0.30 * time)
+      if (!parked) sequence.call(() => setContact(true), [], at + 0.4 * time)
     }
 
     function parkAtEnd() {
@@ -240,7 +241,7 @@ export function MusicSection() {
       }
       setMotor(0, 0.44)
       setContact(false)
-      gsap.to(armElement, { rotation: restAngle, duration: motion.matches ? 0 : 0.28 })
+      gsap.to(armElement, { rotation: restAngle, scale: restScale, duration: motion.matches ? 0 : 0.28 })
       changeMode('paused')
       setStatus('Audio could not start. Press Play to try again.')
     }
@@ -391,6 +392,7 @@ export function MusicSection() {
         seekMotion.offset = 0
         runout?.kill()
         setStatus('')
+        gsap.set(armElement, { scale: 1 })
         setArmUsed(true)
         changeMode('paused')
         return true

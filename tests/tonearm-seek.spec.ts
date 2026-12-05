@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectTonearmSeated } from './tonearm-pad'
 
 test('seeks both ways through the playable grooves and restores transport state', async ({ page }, info) => {
   test.setTimeout(60000)
@@ -41,7 +42,7 @@ test('seeks both ways through the playable grooves and restores transport state'
       Math.acos((length ** 2 + distance ** 2 - radius ** 2) / (2 * length * distance))
   }
 
-  const rest = -29 * Math.PI / 180
+  const rest = await rotation()
   const parkedOutside = rest + .09
   const stylusRadius = (angle: number) => Math.hypot(
     needle.x * Math.cos(angle) - needle.y * Math.sin(angle) - spindle.x,
@@ -112,6 +113,7 @@ test('seeks both ways through the playable grooves and restores transport state'
     }
     if (fraction === null) {
       await expect.poll(rotation).toBeCloseTo(rest, 3)
+      await expectTonearmSeated(page)
       await expect(progress).toHaveValue(heldTime)
     }
   }
@@ -162,6 +164,7 @@ test('seeks both ways through the playable grooves and restores transport state'
   await page.getByRole('button', { name: 'Eject' }).click()
   await expect(music).toHaveAttribute('data-mode', 'ejected')
   await expect(sheen).toBeHidden()
+  await expectTonearmSeated(page)
 })
 
 test('gold attention wiggles independently until the first tonearm interaction', async ({ page }, info) => {

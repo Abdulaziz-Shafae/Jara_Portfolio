@@ -16,6 +16,7 @@ function sides(pages: number[]): Sheet {
 export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
   const ctx = canvas.getContext('2d', { alpha: true })!
   const textures = new Map<number, HTMLImageElement>()
+  const decoded = new Set<HTMLImageElement>()
   const failed = new Set<number>()
 
   function load(number: number) {
@@ -24,8 +25,15 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
     const texture = new Image()
     textures.set(number, texture)
     texture.decoding = 'async'
+    if (number === 1) texture.fetchPriority = 'high'
     texture.src = pageAsset(number)
-    void texture.decode().then(redraw, () => { failed.add(number); redraw() })
+    void texture.decode().then(() => {
+      decoded.add(texture)
+      redraw()
+    }, () => {
+      failed.add(number)
+      redraw()
+    })
     return texture
   }
 
@@ -109,11 +117,11 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
       ctx.clip()
       ctx.fillStyle = '#f6f3eb'
       ctx.fillRect(x, y, w, h)
-      if (texture.complete && texture.naturalWidth) ctx.drawImage(texture, x, y, w, h)
-      else if (failed.has(number)) {
+      if (decoded.has(texture)) ctx.drawImage(texture, x, y, w, h)
+      else {
         ctx.fillStyle = '#222'
         ctx.font = '14px sans-serif'
-        ctx.fillText('Artwork unavailable', x + 18, y + 40)
+        ctx.fillText(failed.has(number) ? 'Artwork unavailable' : 'Loading artwork…', x + 18, y + 40)
       }
       const near = direction === 1 ? x : x + w
       const gutter = ctx.createLinearGradient(near, 0, near + direction * w * .13, 0)
@@ -194,16 +202,6 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
     // In single-page mode the moving sheet can curl into the left margin,
     // while the next page remains fixed at the reading position.
     if (!mobile || singleClosing || edge.x >= spine - w * .3) {
-      ctx.save()
-      ctx.beginPath()
-      ctx.moveTo(vertices[0].x, vertices[0].y)
-      for (const point of vertices.slice(1)) ctx.lineTo(point.x, point.y)
-      for (let i = vertices.length - 1; i >= 0; i--) {
-        const point = vertices[i]
-        ctx.lineTo(point.x, point.y + h * point.scale)
-      }
-      ctx.closePath()
-      ctx.clip()
       const segments = Array.from({ length: strips }, (_, i) => i)
       segments.sort((a, b) => vertices[a].z + vertices[a + 1].z - vertices[b].z - vertices[b + 1].z)
       for (const i of segments) {
@@ -213,29 +211,42 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
         if (Math.abs(dx) < .035) continue
         const backside = dx < 0
         const texture = backside ? reverse : front
-        const stripWidth = Math.abs(dx) + .8 / dpr
+        const width = Math.abs(dx)
+        const overlap = Math.min(.8 / dpr, width * .35)
+        const stripWidth = width + overlap
         const scale = (a.scale + b.scale) / 2
-        ctx.save()
         const start = backside ? b : a
         const end = backside ? a : b
-        ctx.transform(1, (end.y - start.y) / (end.x - start.x), 0, scale, start.x, start.y)
-        if (texture.complete && texture.naturalWidth) {
+        const topSlope = (end.y - start.y) / width
+        const bottomSlope = topSlope + (end.scale - start.scale) * h / width
+        const bleed = 1 + Math.abs(a.scale - b.scale) * h / 2
+        // Clip each projected quad separately. The silhouette of the whole
+        // sheet can self-intersect when both sides of the fold face the viewer.
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(start.x, start.y)
+        ctx.lineTo(end.x + overlap, end.y + topSlope * overlap)
+        ctx.lineTo(end.x + overlap, end.y + h * end.scale + bottomSlope * overlap)
+        ctx.lineTo(start.x, start.y + h * start.scale)
+        ctx.closePath()
+        ctx.clip()
+        ctx.transform(1, topSlope, 0, scale, start.x, start.y)
+        if (decoded.has(texture)) {
           const source = texture.naturalWidth / strips
           const column = backside ? strips - 1 - i : i
-          ctx.drawImage(texture, source * column, 0, source, texture.naturalHeight, 0, -1, stripWidth, h + 2)
+          ctx.drawImage(texture, source * column, 0, source, texture.naturalHeight, 0, -bleed, stripWidth, h + bleed * 2)
         } else {
           ctx.fillStyle = '#f5f0e7'
-          ctx.fillRect(0, -1, stripWidth, h + 2)
+          ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
         }
         const slope = dx / (w / strips)
         const reflected = Math.pow(Math.max(0, 1 - Math.abs(slope - .53)), 5) * settings.reflection * arc
         ctx.fillStyle = 'rgba(255,252,238,' + reflected + ')'
-        ctx.fillRect(0, -1, stripWidth, h + 2)
+        ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
         ctx.fillStyle = 'rgba(14,14,27,' + clamp((1 - Math.abs(slope)) * .24 * settings.shadow * arc) + ')'
-        ctx.fillRect(0, -1, stripWidth, h + 2)
+        ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
         ctx.restore()
       }
-      ctx.restore()
       ctx.strokeStyle = cover ? '#78716c' : '#e8e0d2'
       ctx.lineWidth = cover ? 1.25 : Math.max(.5, leaf)
       ctx.beginPath()

@@ -6,6 +6,34 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'JARA IN THE PRESS', exact: true })).toBeInViewport()
 })
 
+test('switches at 900 CSS pixels and preserves the leaf through a round trip', async ({ page }) => {
+  const stage = page.locator('.press-stage')
+  const nav = page.getByRole('navigation', { name: 'Magazine navigation' })
+  for (const width of [320, 375, 390, 430, 768, 899, 900, 901, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 740 })
+    await expect(stage).toHaveAttribute('data-layout', width < 900 ? 'single' : 'spread')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await page.setViewportSize({ width: 390, height: 740 })
+  await expect(stage).toHaveAttribute('data-layout', 'single')
+  await page.locator('.press-region').evaluate(region => scrollTo(0, region.getBoundingClientRect().top + scrollY))
+  await nav.getByRole('button', { name: 'Table of Contents' }).click()
+  await expect(nav.locator('output')).toHaveText('02 / 16')
+  await expect(stage).toHaveAttribute('data-moving', 'false')
+  await nav.getByRole('button', { name: 'Next page' }).click()
+  await expect(nav.locator('output')).toHaveText('03 / 16')
+  await expect(stage).toHaveAttribute('data-moving', 'false')
+  await page.setViewportSize({ width: 1024, height: 740 })
+  await expect(nav.locator('output')).toHaveText('02–03 / 16')
+  await page.setViewportSize({ width: 768, height: 430 })
+  await expect(nav.locator('output')).toHaveText('03 / 16')
+  await nav.getByRole('button', { name: 'Next page' }).click()
+  await expect(stage).toHaveAttribute('data-moving', 'true')
+  await page.setViewportSize({ width: 901, height: 740 })
+  await expect(stage).toHaveAttribute('data-moving', 'false')
+  await expect(nav.locator('output')).toHaveText(/^(02–03|04–05) \/ 16$/)
+})
+
 test('opens the original artwork, navigates contents and preserves state when opening an article', async ({ page, context, isMobile }) => {
   const counter = page.locator('.press-controls output')
   await expect(counter).toHaveText('Cover / 16')

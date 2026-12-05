@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { desktop, mobile } from './pages'
 import { clamp, createRenderer } from './render'
 import { PaperSound } from './sound'
 import type { Settings } from './settings'
 
-const mobileQuery = '(max-width: 650px), (orientation: portrait) and (max-width: 840px)'
+const mobileQuery = '(width < 900px)'
 const motionQuery = '(prefers-reduced-motion: reduce)'
 type Turn = { from: number; to: number; started: number; duration: number; gravity: boolean }
 type Drag = { id: number; x: number; width: number; lower: number; upper: number; value: number; moved: boolean }
@@ -26,6 +26,7 @@ export function useMagazine(settings: Settings) {
   const exit = useRef<HTMLDivElement>(null)
   const settingsRef = useRef(settings)
   const frame = useRef<() => void>(() => {})
+  const afterResize = useRef<(() => void) | undefined>(undefined)
   const actions = useRef<Actions | null>(null)
   const [view, setView] = useState(() => ({
     mobile: matchMedia(mobileQuery).matches,
@@ -38,6 +39,12 @@ export function useMagazine(settings: Settings) {
     settingsRef.current = settings
     frame.current()
   }, [settings])
+
+  useLayoutEffect(() => {
+    const sync = afterResize.current
+    afterResize.current = undefined
+    sync?.()
+  })
 
   useEffect(() => {
     const element = region.current!
@@ -69,6 +76,10 @@ export function useMagazine(settings: Settings) {
     let programmaticY = -1
     let exiting = false
     let wheelAt = 0
+    let readingPage = 1
+    let layoutStart = startY()
+    let viewportWidth = innerWidth
+    let viewportHeight = innerHeight
 
     function startY() { return element.getBoundingClientRect().top + scrollY }
     function scrollStep() {
@@ -84,6 +95,7 @@ export function useMagazine(settings: Settings) {
     function publish() {
       const next = Math.round(position)
       const busy = Boolean(turn || input || drag || destination !== undefined)
+      if (!busy && !stops[next].includes(readingPage)) readingPage = stops[next][0]
       if (next !== active || busy !== moving) {
         active = next
         moving = busy
@@ -257,19 +269,31 @@ export function useMagazine(settings: Settings) {
       go(base + direction)
     }
     function resizeMode() {
-      const number = stops[Math.round(position)][0]
-      const wasInRegion = scrollY >= startY() - 1 && scrollY <= startY() + last * scrollStep() + 1
+      if (innerWidth === viewportWidth && innerHeight === viewportHeight &&
+          narrow.matches === isMobile && motion.matches === reduced) return
+      viewportWidth = innerWidth
+      viewportHeight = innerHeight
+      const nearest = stops[Math.round(position)]
+      readingPage = nearest.includes(readingPage) ? readingPage : nearest[0]
+      const offset = scrollY - layoutStart
+      layoutStart = startY()
+      const travel = reduced ? 0 : last * scrollStep()
+      const wasInRegion = offset >= -1 && offset <= travel + 1
       cancel()
       drag = undefined
       isMobile = narrow.matches
       reduced = motion.matches
       stops = isMobile ? mobile : desktop
       last = stops.length - 1
-      position = target = Math.max(0, stops.findIndex(pages => pages.includes(number)))
+      position = target = Math.max(0, stops.findIndex(pages => pages.includes(readingPage)))
+      grip = speed = velocity = 0
       active = position
       moving = false
       setView({ mobile: isMobile, reduced, active, moving })
-      if (wasInRegion && !reduced) requestAnimationFrame(alignScroll)
+      afterResize.current = () => {
+        if (wasInRegion) setScroll(startY() + (reduced ? 0 : position * scrollStep()))
+        else if (offset > travel) setScroll(startY() + (reduced ? 0 : last * scrollStep()) + offset - travel)
+      }
       requestFrame()
     }
     function start(event: ReactPointerEvent<HTMLButtonElement>, direction: number) {
@@ -293,6 +317,7 @@ export function useMagazine(settings: Settings) {
       const dx = drag.x - event.clientX
       if (Math.abs(dx) < 5 && !drag.moved) return
       drag.moved = true
+      event.currentTarget.dataset.dragged = 'true'
       noteInput(clamp(drag.value + dx / (drag.width * .97), drag.lower, drag.upper))
     }
     function end(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -334,6 +359,7 @@ export function useMagazine(settings: Settings) {
     observer.observe(canvas.current!)
     narrow.addEventListener('change', resizeMode)
     motion.addEventListener('change', resizeMode)
+    window.addEventListener('resize', resizeMode)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('wheel', wheel, { passive: false })
     element.addEventListener('pointerdown', unlock, { passive: true })
@@ -347,6 +373,7 @@ export function useMagazine(settings: Settings) {
       observer.disconnect()
       narrow.removeEventListener('change', resizeMode)
       motion.removeEventListener('change', resizeMode)
+      window.removeEventListener('resize', resizeMode)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('wheel', wheel)
       element.removeEventListener('pointerdown', unlock)

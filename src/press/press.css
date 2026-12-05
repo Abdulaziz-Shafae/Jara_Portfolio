@@ -227,7 +227,7 @@
 .press-settings-actions button:disabled { opacity: .55; }
 .press-settings textarea { width: 100%; min-height: 90px; }
 .press-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 650px), (orientation: portrait) and (max-width: 840px) {
+@media (width < 900px) {
   .press-sticky { padding-bottom: max(17px, env(safe-area-inset-bottom)); }
   .press h1 { font-size: clamp(29px, 8.4vw, 60px); }
 }

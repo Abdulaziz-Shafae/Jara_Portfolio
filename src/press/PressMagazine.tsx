@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CSSProperties, KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
 import { BackToLab } from '../BackToLab'
 import { articleLinks, pages } from './pages'
 import { normalize, readStorage, saveStorage } from './settings'
@@ -8,6 +8,11 @@ import { useMagazine } from './useMagazine'
 import './press.css'
 
 function format(number: number) { return String(number).padStart(2, '0') }
+
+function contentsPress(event: PointerEvent<HTMLElement>) {
+  if (event.pointerType !== 'touch' || !(event.target instanceof HTMLButtonElement)) return
+  event.target.toggleAttribute('data-pressed', event.type === 'pointerdown')
+}
 
 export function PressMagazine() {
   const [settings, setSettings] = useState(() => normalize(readStorage('settings', null)))
@@ -86,12 +91,13 @@ export function PressMagazine() {
                   <h2>{page.title}, page {number}</h2>
                   <p>{page.detail}</p>
                 </div>
-                {number === 2 && <nav aria-label="Contents">
-                  {pages.slice(2, -1).map((item, row) => <button key={item.number} className="press-hotspot"
+                {number === 2 && <nav aria-label="Contents"
+                  onPointerDown={contentsPress} onPointerUp={contentsPress} onPointerCancel={contentsPress}>
+                  {pages.slice(2, -1).map((item, row) => <button key={item.number} className="press-hotspot press-contents-row"
                     aria-label={item.title + ', page ' + item.number}
                     style={hotspot(31, 181 + row * 27, 378, 27)}
                     onClick={() => actions.current?.go(stops.findIndex(stop => stop.includes(item.number)))} />)}
-                  <button className="press-hotspot" aria-label="Jamalouki, featured on the back cover"
+                  <button className="press-hotspot press-contents-row" aria-label="Jamalouki, featured on the back cover"
                     style={hotspot(31, 181 + 9 * 27, 378, 27)}
                     onClick={() => actions.current?.go(last)} />
                 </nav>}

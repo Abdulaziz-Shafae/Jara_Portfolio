@@ -112,6 +112,33 @@
 }
 .press-hotspot:focus-visible { outline: 3px solid #2455ff; outline-offset: 1px; }
 .press-hotspot:hover { background: #2854f31f; }
+.press-contents-row {
+  --contents-ink: #882e32;
+  border-radius: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.press-contents-row:hover { background: transparent; }
+@media (hover: hover) {
+  .press-contents-row:hover {
+    background: #882e320c;
+    box-shadow: inset 2px 0 var(--contents-ink);
+  }
+}
+.press-contents-row:focus-visible {
+  background: #882e320c;
+  outline: 2px solid var(--contents-ink);
+  outline-offset: -2px;
+}
+.press-contents-row:is(:active, [data-pressed]) {
+  background: #882e321e;
+  box-shadow: inset 3px 0 var(--contents-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .press-contents-row { transition: none; }
+}
 .press-article { border-radius: 24px; min-height: 23px; }
 .press-added-link {
   background: #0a0a0a;

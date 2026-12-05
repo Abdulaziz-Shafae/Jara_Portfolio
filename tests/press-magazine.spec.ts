@@ -151,3 +151,38 @@ test('draws the turning sheet over the interface and ends on one closed cover', 
   await expect(page.locator('#after-magazine')).toBeInViewport({ ratio: .95 })
   await expect(stage).not.toBeInViewport()
 })
+
+test('contents rows show an ink accent on hover, press and keyboard focus', async ({ page, isMobile }) => {
+  await page.getByRole('button', { name: 'Next page', exact: true }).click()
+  const row = page.getByRole('button', { name: 'Mille Arabia, page 4' })
+  await expect(row).toBeVisible()
+  await expect(row).toHaveCSS('user-select', 'none')
+
+  if (isMobile) {
+    const bounds = (await row.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }],
+    })
+    await expect(row).toHaveAttribute('data-pressed', '')
+    await expect(row).toHaveCSS('background-color', 'rgba(136, 46, 50, 0.118)')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(row).not.toHaveAttribute('data-pressed', '')
+    await cdp.detach()
+  } else {
+    await row.hover()
+    await expect(row).toHaveCSS('background-color', 'rgba(136, 46, 50, 0.047)')
+    await page.mouse.down()
+    await expect(row).toHaveCSS('background-color', 'rgba(136, 46, 50, 0.118)')
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+  }
+
+  await page.keyboard.press('Tab')
+  await row.focus()
+  await expect(row).toBeFocused()
+  await expect(row).toHaveCSS('outline-color', 'rgb(136, 46, 50)')
+  await expect(row).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('link', { name: /Read article on Mille Arabia/ })).toBeVisible()
+})

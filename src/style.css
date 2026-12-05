@@ -198,7 +198,7 @@ input[type=range]{accent-color:var(--red)}
 }
 .deck-face::after{
   content:"";position:absolute;inset:0;border-radius:50%;
-  background:repeating-radial-gradient(circle,transparent 0px,#ffffff07 .5px,transparent 1.1px,#0003 1.6px,transparent 2.2px);
+  background:url('/music/vinyl-grooves.svg') center / contain no-repeat;
 }
 .deck-face img{opacity:.16}
 .disc[data-position=deck] .record-art{box-shadow:0 0 0 1px #080808,0 1px 2px #0009}

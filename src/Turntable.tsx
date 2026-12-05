@@ -12,22 +12,25 @@ const platterSize = 372
 const platterCenter = platterSize / 2
 const tickCount = 158
 const tickAngles = Array.from({ length: tickCount }, (_, index) => index * 360 / tickCount)
-const armBox = { x: 333.36, y: 6.91, width: 204.073, height: 332.397 }
-const pivot = { x: armBox.x + armBox.width * 0.802, y: armBox.y + armBox.height * 0.164 }
+const sourceBox = { x: 333.36, y: 6.91, width: 204.073, height: 332.397 }
+const pivot = { x: sourceBox.x + sourceBox.width * 0.802, y: sourceBox.y + sourceBox.height * 0.164 }
 const restPad = { x: 483.5, y: 356.69, width: 29, height: 22 }
-// The exposed end of the stylus in the mounted artwork, before arm rotation.
-const restContact = { x: 352.98, y: 316.46 }
+// The exposed stylus tip in the original artwork, before rotating around the pivot.
+const sourceStylus = { x: 352.98, y: 316.46 }
 const padCenter = { x: restPad.x + restPad.width / 2, y: restPad.y + restPad.height / 2 }
 const restX = padCenter.x - pivot.x
 const restY = padCenter.y - pivot.y
-const contactX = restContact.x - pivot.x
-const contactY = restContact.y - pivot.y
-export const restAngle = (Math.atan2(restY, restX) - Math.atan2(contactY, contactX)) * 180 / Math.PI
-export const restScale = Math.hypot(restX, restY) / Math.hypot(contactX, contactY)
-// Center of the red stylus tip in the mounted artwork, after its 28° rotation.
-const stylus = { x: 355.6, y: 313.9 }
-const armLength = Math.hypot(stylus.x - pivot.x, stylus.y - pivot.y)
-const stylusBearing = Math.atan2(stylus.y - pivot.y, stylus.x - pivot.x)
+const armLength = Math.hypot(restX, restY)
+const artworkSize = armLength / Math.hypot(sourceStylus.x - pivot.x, sourceStylus.y - pivot.y)
+// Bake the longer parked dimensions into the artwork box, keeping the same pivot.
+const armBox = {
+  x: pivot.x + (sourceBox.x - pivot.x) * artworkSize,
+  y: pivot.y + (sourceBox.y - pivot.y) * artworkSize,
+  width: sourceBox.width * artworkSize,
+  height: sourceBox.height * artworkSize,
+}
+const stylusBearing = Math.atan2(sourceStylus.y - pivot.y, sourceStylus.x - pivot.x)
+export const restAngle = (Math.atan2(restY, restX) - stylusBearing) * 180 / Math.PI
 const centerX = record.x + record.diameter / 2 - pivot.x
 const centerY = record.y + record.diameter / 2 - pivot.y
 const centerDistance = Math.hypot(centerX, centerY)

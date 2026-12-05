@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectTonearmSeated } from './tonearm-pad'
+import { expectTonearmSeated, needle, observeRigidTonearm, tonearmPivot } from './tonearm-pad'
 
 const audioOrigin = 'https://pub-e3e7d5ad35914c7f92be11355fa1b577.r2.dev'
 
@@ -145,8 +145,8 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   const radius = async () => {
     const rotation = await angle()
     // Measure the rendered stylus relative to the spindle in deck coordinates.
-    const x = 497 + (355.6 - 497) * Math.cos(rotation) - (313.9 - 61.4) * Math.sin(rotation)
-    const y = 61.4 + (355.6 - 497) * Math.sin(rotation) + (313.9 - 61.4) * Math.cos(rotation)
+    const x = tonearmPivot.x + needle.x * Math.cos(rotation) - needle.y * Math.sin(rotation)
+    const y = tonearmPivot.y + needle.x * Math.sin(rotation) + needle.y * Math.cos(rotation)
     return Math.hypot(x - 219, y - 217)
   }
   const expectGroove = async (percent: number) => {
@@ -159,6 +159,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expect(transport).toHaveText('START')
   await expect(arm).toHaveAttribute('data-hint', 'true')
   const rest = await angle()
+  const expectRigid = await observeRigidTonearm(page)
   await expectTonearmSeated(page)
   if (info.project.name === 'mobile') {
     await grip.tap()
@@ -227,6 +228,7 @@ test('tracks groove position through playback, seeking and runout', async ({ pag
   await expectTonearmSeated(page)
   await expect(transport).toHaveText('START')
   expect(Math.abs(Number(await progress.inputValue()) - await duration())).toBeLessThan(0.11)
+  await expectRigid()
   expect(errors).toEqual([])
 })
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectTonearmSeated } from './tonearm-pad'
+import { expectTonearmSeated, needle, observeRigidTonearm, tonearmPivot as pivot } from './tonearm-pad'
 
 test('seeks both ways through the playable grooves and restores transport state', async ({ page }, info) => {
   test.setTimeout(60000)
@@ -31,8 +31,7 @@ test('seeks both ways through the playable grooves and restores transport state'
     const matrix = new DOMMatrix(getComputedStyle(element).transform)
     return Math.atan2(matrix.b, matrix.a)
   })
-  const pivot = { x: 333.36 + 204.073 * .802, y: 6.91 + 332.397 * .164 }
-  const needle = { x: 355.6 - pivot.x, y: 313.9 - pivot.y }
+  const expectRigid = await observeRigidTonearm(page)
   const spindle = { x: 219 - pivot.x, y: 217 - pivot.y }
   const radians = (fraction: number) => {
     const length = Math.hypot(needle.x, needle.y)
@@ -165,6 +164,7 @@ test('seeks both ways through the playable grooves and restores transport state'
   await expect(music).toHaveAttribute('data-mode', 'ejected')
   await expect(sheen).toBeHidden()
   await expectTonearmSeated(page)
+  await expectRigid()
 })
 
 test('gold attention wiggles independently until the first tonearm interaction', async ({ page }, info) => {

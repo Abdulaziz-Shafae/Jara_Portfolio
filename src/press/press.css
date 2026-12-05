@@ -1,0 +1,179 @@
+.press {
+  background: #101329;
+  color: #fff;
+  --press-viewport: 100svh;
+}
+.press-spacer { min-height: 100vh; min-height: var(--press-viewport); }
+.press-region { height: calc(var(--press-viewport) + var(--press-travel)); background: #1f43c0; }
+.press-region[data-reduced="true"] { height: auto; }
+.press-sticky {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  justify-items: center;
+  position: sticky;
+  top: 0;
+  height: var(--press-viewport);
+  min-height: 290px;
+  padding: 7px 0 clamp(12px, 3.2vh, 36px);
+  background: radial-gradient(ellipse at 40% 17%, #2850cf, #1f43c0 62%, #1a36a4);
+}
+.press-region[data-reduced="true"] .press-sticky { position: relative; }
+.press-top {
+  width: min(100%, 1440px);
+  min-height: 53px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 clamp(13px, 3.9vw, 56px);
+  z-index: 4;
+}
+.press-top .back-to-lab { margin: 0 auto 0 0; }
+.press-utility {
+  display: inline-grid;
+  min-height: 44px;
+  min-width: 44px;
+  place-items: center;
+  padding: 0 10px;
+  color: white;
+  border: 1px solid #ffffff85;
+  border-radius: 3px;
+  text-decoration: none;
+  font: 12px 'Geist Mono', monospace;
+}
+.press-utility:hover { background: #ffffff20; }
+.press-gear { font: 22px 'Inter Variable', sans-serif; }
+.press h1 {
+  line-height: .95;
+  font-size: clamp(29px, 6vw, 80px);
+  font-weight: 950;
+  letter-spacing: -.055em;
+  text-align: center;
+  padding: clamp(5px, 2.1vh, 23px) 8px clamp(3px, 1vh, 12px);
+}
+.press-stage {
+  width: min(100%, 1010px);
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  container-type: size;
+  isolation: isolate;
+}
+.press-stage canvas, .press-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.press-overlay {
+  --pw: min(calc((100cqw - 44px) / 2), calc((100cqh - 23px) * 440 / 590), 440px);
+  --ph: calc(var(--pw) * 590 / 440);
+  --top: calc((100% - var(--ph)) / 2 - 3px);
+  pointer-events: none;
+}
+.press-stage[data-layout="single"] .press-overlay {
+  --pw: min(calc(100cqw - 25px), calc((100cqh - 23px) * 440 / 590), 440px);
+}
+.press-edge, .press-semantic {
+  position: absolute;
+  top: var(--top);
+  height: var(--ph);
+  width: var(--pw);
+}
+.press-right, .press-slot-1 { left: 50%; }
+.press-left, .press-slot-0 { right: 50%; }
+.press-stage:is([data-layout="single"], [data-state="front"], [data-state="back"]) :is(.press-edge, .press-slot-0) {
+  left: calc((100% - var(--pw)) / 2);
+  right: auto;
+}
+.press-edge {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.press-edge:active { cursor: grabbing; }
+.press-stage[data-layout="single"][data-state="open"] .press-edge { width: max(44px, calc(var(--pw) * .22)); }
+.press-stage[data-layout="single"][data-state="open"] .press-right { left: auto; right: calc((100% - var(--pw)) / 2); }
+.press-hotspot {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 2px;
+  -webkit-tap-highlight-color: transparent;
+}
+.press-hotspot:focus-visible { outline: 3px solid #2455ff; outline-offset: 1px; }
+.press-hotspot:hover { background: #2854f31f; }
+.press-article { border-radius: 24px; min-height: 23px; }
+.press-added-link {
+  background: #0a0a0a;
+  color: white;
+  text-transform: uppercase;
+  text-decoration: none;
+  font: clamp(7px, 1cqw, 10px) 'Geist Mono', monospace;
+}
+.press-added-link:hover { background: #293e81; }
+.press-controls { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 1.05vw, 10px); }
+.press-controls button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid white;
+  color: #2455ff;
+  background: #fff;
+  font-size: 20px;
+  font-weight: 750;
+}
+.press-controls button:not(:disabled):hover { color: #fff; background: #2455ff; }
+.press-controls button:disabled { color: #ffffffab; background: transparent; border-color: #ffffff73; }
+.press-controls output {
+  width: clamp(87px, 12vw, 130px);
+  text-align: center;
+  text-transform: uppercase;
+  font: 12px 'Geist Mono', monospace;
+  letter-spacing: .04em;
+}
+.press :is(.press-controls, .press-top) :focus-visible { outline-color: #fff; }
+.press-tuning { position: relative; }
+.press-settings {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 7px);
+  right: 0;
+  width: min(330px, calc(100vw - 26px));
+  max-height: calc(var(--press-viewport) - 80px);
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffff60;
+  border-radius: 6px;
+  background: #111a3c;
+  color: white;
+  box-shadow: 0 10px 35px #090e2f80;
+  font-size: 13px;
+}
+.press-settings h2 { margin-bottom: 3px; font-size: 19px; }
+.press-settings p { margin: 6px 0 12px; color: #dfebff; }
+.press-settings summary { cursor: pointer; padding: 8px 0; font-weight: 700; border-bottom: 1px solid #ffffff30; }
+.press-slider { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin: 8px 0 10px; }
+.press-slider input { grid-column: 1 / -1; width: 100%; accent-color: #8da9ff; }
+.press-slider output { font-family: 'Geist Mono', monospace; }
+.press-settings-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; align-items: center; }
+.press-settings-actions :is(button, input[type="text"], select), .press-settings textarea {
+  padding: 6px;
+  border: 1px solid #ffffff58;
+  background: #0c132e;
+  color: white;
+  font: inherit;
+}
+.press-settings-actions input[type="text"] { width: 52%; }
+.press-settings-actions button:disabled { opacity: .55; }
+.press-settings textarea { width: 100%; min-height: 90px; }
+.press-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 650px), (orientation: portrait) and (max-width: 840px) {
+  .press-sticky { padding-bottom: max(17px, env(safe-area-inset-bottom)); }
+  .press h1 { font-size: clamp(29px, 8.4vw, 60px); }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .press-sticky { padding-block: 3px 5px; }
+  .press h1 { font-size: 32px; padding: 0; }
+  .press-top { min-height: 46px; }
+}

@@ -10,7 +10,10 @@ import './style.css'
 
 const route = location.pathname.replace(/\/$/, '')
 if (!route) document.title = 'JARA — Interactive Lab'
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+if (route === '/poc/press-magazine') {
+  void import('./press/PressMagazine').then(({ PressMagazine }) => root.render(<PressMagazine />))
+} else root.render(
   route === '/poc/vinyl-player'
     ? <MusicSection />
     : route === '/poc/tattoo-glow'

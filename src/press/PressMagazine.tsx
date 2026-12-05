@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
+import { BackToLab } from '../BackToLab'
+import { articleLinks, pages } from './pages'
+import { normalize, readStorage, saveStorage } from './settings'
+import { SettingsPanel } from './SettingsPanel'
+import { useMagazine } from './useMagazine'
+import './press.css'
+
+function format(number: number) { return String(number).padStart(2, '0') }
+
+export function PressMagazine() {
+  const [settings, setSettings] = useState(() => normalize(readStorage('settings', null)))
+  const magazine = useMagazine(settings)
+  const { region, canvas, exit, actions, view, stops } = magazine
+  const { mobile, reduced, active, moving } = view
+  const last = stops.length - 1
+  const current = stops[active]
+  const start = active === 0
+  const end = active === last
+  const counter = start ? 'Cover' : end ? 'Back' : current.map(format).join('–')
+
+  useEffect(() => {
+    document.title = 'JARA in the Press — Interactive Lab'
+  }, [])
+  useEffect(() => saveStorage('settings', settings), [settings])
+
+  function keyboard(event: KeyboardEvent<HTMLElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if ((event.target as HTMLElement).closest('.press-tuning')) return
+    const commands: Record<string, () => void> = {
+      ArrowLeft: () => actions.current?.step(-1),
+      ArrowRight: () => actions.current?.step(1),
+      Home: () => actions.current?.go(0),
+      End: () => actions.current?.go(last),
+    }
+    const command = commands[event.key]
+    if (command) { event.preventDefault(); command() }
+  }
+
+  const regionStyle = { '--press-travel': (mobile ? 245 : 320) * last / settings.sensitivity + 'px' } as CSSProperties
+  const hotspot = (x: number, y: number, width: number, height: number) => ({
+    left: x / 440 * 100 + '%', top: y / 590 * 100 + '%',
+    width: width / 440 * 100 + '%', height: height / 590 * 100 + '%',
+  })
+
+  return <main className="press">
+    <div aria-hidden="true" className="press-spacer" />
+    <section ref={region} className="press-region" data-reduced={reduced}
+      style={regionStyle} aria-labelledby="press-title" onKeyDown={keyboard}>
+      <div className="press-sticky">
+        <div className="press-top">
+          <BackToLab />
+          <a className="press-utility press-skip" href="#after-magazine" onClick={event => {
+            event.preventDefault()
+            actions.current?.skip()
+          }}>Skip Magazine</a>
+          <SettingsPanel settings={settings} setSettings={setSettings} preview={() => actions.current?.preview()} />
+        </div>
+        <h1 id="press-title">JARA IN THE PRESS</h1>
+        <div className="press-stage" data-layout={mobile ? 'single' : 'spread'}
+          data-state={start ? 'front' : end ? 'back' : 'open'} data-moving={moving}>
+          <canvas ref={canvas} aria-hidden="true" />
+          <div className="press-overlay">
+            {[-1, 1].map(direction => <button key={direction}
+              className={'press-edge ' + (direction < 0 ? 'press-left' : 'press-right')}
+              aria-label={direction < 0 ? 'Turn backward' : start ? 'Open magazine' : 'Turn forward'}
+              tabIndex={-1}
+              hidden={direction < 0 ? start : end}
+              onPointerDown={event => {
+                delete event.currentTarget.dataset.dragged
+                actions.current?.start(event, direction)
+              }}
+              onPointerMove={event => actions.current?.move(event)}
+              onPointerUp={event => actions.current?.end(event)}
+              onPointerCancel={event => actions.current?.end(event)}
+              onClick={event => {
+                if (!event.currentTarget.dataset.dragged) actions.current?.step(direction)
+                delete event.currentTarget.dataset.dragged
+              }} />)}
+            {!moving && current.map((number, index) => {
+              const page = pages.find(item => item.number === number)!
+              const article = articleLinks[number]
+              return <article key={number} className={'press-semantic press-slot-' + index}>
+                <div className="press-sr">
+                  <h2>{page.title}, page {number}</h2>
+                  <p>{page.detail}</p>
+                </div>
+                {number === 2 && <nav aria-label="Contents">
+                  {pages.slice(2, -1).map((item, row) => <button key={item.number} className="press-hotspot"
+                    aria-label={item.title + ', page ' + item.number}
+                    style={hotspot(31, 181 + row * 27, 378, 27)}
+                    onClick={() => actions.current?.go(stops.findIndex(stop => stop.includes(item.number)))} />)}
+                  <button className="press-hotspot" aria-label="Jamalouki, featured on the back cover"
+                    style={hotspot(31, 181 + 9 * 27, 378, 27)}
+                    onClick={() => actions.current?.go(last)} />
+                </nav>}
+                {number === 3 && <a className="press-hotspot" style={hotspot(220, 367, 167, 208)}
+                  href="https://www.arabnews.com/the-six/6-arab-female-artists-to-keep-on-repeat-1821286"
+                  target="_blank" rel="noopener noreferrer"
+                  aria-label="Read 6 Arab female artists to keep on repeat (opens in a new tab)" />}
+                {article && <a className={'press-hotspot press-article' + (article.printed === false ? ' press-added-link' : '')}
+                  style={hotspot(article.x, article.y, 123, 30)}
+                  href={article.url} target="_blank" rel="noopener noreferrer"
+                  aria-label={'Read article on ' + page.title + ' (opens in a new tab)'}>
+                  {article.printed === false ? 'Read article ↗' : null}
+                </a>}
+              </article>
+            })}
+          </div>
+        </div>
+        <nav className="press-controls" aria-label="Magazine navigation">
+          <button aria-label="Front cover" disabled={start && !moving} onClick={() => actions.current?.go(0)}>↺</button>
+          <button aria-label="Previous page" disabled={start && !moving} onClick={() => actions.current?.step(-1)}>‹</button>
+          <output aria-live={moving ? 'off' : 'polite'}>{counter} / 16</output>
+          <button aria-label="Next page" disabled={end && !moving} onClick={() => actions.current?.step(1)}>›</button>
+          <button aria-label="Back cover" disabled={end && !moving} onClick={() => actions.current?.go(last)}>⇥</button>
+        </nav>
+      </div>
+    </section>
+    <div className="press-spacer" id="after-magazine" tabIndex={-1} ref={exit} aria-label="After the magazine" />
+  </main>
+}

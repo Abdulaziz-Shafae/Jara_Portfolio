@@ -13,6 +13,7 @@ test('the lab index presents static previews and supports keyboard navigation', 
     ['Tattoo Glow', 'tattoo-glow'],
     ['Vinyl Selector', 'music-list-vinyl'],
     ['Infinite Tattoo Pattern', 'tattoo-pattern'],
+    ['Interactive Press Magazine', 'press-magazine'],
   ]
   await expect(links).toHaveCount(experiments.length)
 
@@ -40,5 +41,5 @@ test('the lab index presents static previews and supports keyboard navigation', 
   }
 
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/poc\/tattoo-pattern$/)
+  await expect(page).toHaveURL(/\/poc\/press-magazine$/)
 })

@@ -21,6 +21,11 @@ const experiments = [
     title: 'Infinite Tattoo Pattern',
     description: 'Zoom in and out through a seamless field of repeating tattoo motifs.',
   },
+  {
+    slug: 'press-magazine',
+    title: 'Interactive Press Magazine',
+    description: 'Realistic page curling, paper physics, and scroll-controlled magazine interaction.',
+  },
 ]
 
 export function LabIndex() {

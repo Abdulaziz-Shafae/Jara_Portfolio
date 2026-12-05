@@ -88,7 +88,7 @@ test('seeks both ways through the playable grooves and restores transport state'
     await expect(arm).toHaveAttribute('data-dragging', 'true')
     await expect(music).toHaveAttribute('data-mode', 'paused')
     await expect(arm).toHaveCSS('animation-name', 'none')
-    await expect(grip).toHaveCSS('filter', /sepia\(0\.18\)/)
+    await expect(grip).toHaveCSS('filter', /sepia\(0\.8\)/)
     await expect.poll(async () => Math.abs(await rotation() - target)).toBeLessThan(.012)
     if (fraction !== null) {
       await expect.poll(async () => Math.abs(Number(await progress.inputValue()) - duration * fraction)).toBeLessThan(fraction === 0 ? 5 : 3)
@@ -171,7 +171,7 @@ test('gold attention wiggles independently until the first tonearm interaction',
   const music = page.locator('.music')
   const progress = page.getByRole('slider', { name: 'Playback progress' })
   await expect(arm).toHaveAttribute('data-gold', 'true')
-  await expect(art).toHaveCSS('filter', /sepia\(0\.18\)/)
+  await expect(art).toHaveCSS('filter', /sepia\(0\.46\)/)
   await expect(arm).toHaveCSS('animation-duration', '4s')
   const transform = await arm.evaluate(el => getComputedStyle(el).transform)
   async function expectWiggleAfter(time: number) {
@@ -189,12 +189,15 @@ test('gold attention wiggles independently until the first tonearm interaction',
   await page.screenshot({ path: 'test-results/gold-' + info.project.name + '.png', fullPage: true })
   if (info.project.name === 'desktop') {
     await art.hover({ force: true })
-    await expect(art).toHaveCSS('filter', /brightness\(1\.15\)/)
+    await expect(art).toHaveCSS('filter', /sepia\(0\.67\)/)
+    await page.mouse.move(0, 0)
+    await expect(art).toHaveCSS('filter', /sepia\(0\.46\)/)
     await arm.press('Enter')
   } else await art.tap({ force: true })
   await expect(music).toHaveAttribute('data-mode', 'playing')
   await expect(arm).toHaveAttribute('data-gold', 'false')
   await expect(arm).toHaveCSS('animation-name', 'none')
+  await expect(art).toHaveCSS('filter', /sepia\(0\)/)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()

@@ -97,17 +97,17 @@ img.layer,.platter-markings{pointer-events:none}
 .tonearm[data-dragging=true] img{translate:0 -3px}
 .arm-art::after{content:"";position:absolute;inset:0;left:50%;translate:-50% 0;width:max(100%,44px)}
 .tonearm:disabled .arm-art{pointer-events:none}
-.tonearm img{position:absolute;inset:0 0 auto -22.8%;width:122.8%;height:102.06%;display:block;filter:sepia(0) saturate(1) brightness(1);transition:translate .12s ease,filter .24s ease}
-.tonearm[data-gold=true] img,.tonearm[data-dragging=true] img{filter:sepia(.18) saturate(1.2) brightness(1.03)}
+.tonearm img{position:absolute;inset:0 0 auto -22.8%;width:122.8%;height:102.06%;display:block;filter:sepia(0) saturate(1) brightness(1);transition:translate .18s ease,filter .18s ease}
+.tonearm:where([data-gold=true]) img{filter:sepia(.46) saturate(1.55) brightness(1.04)}
 .tonearm[data-hint=true]:not([data-held]){animation:arm-hint 4s ease-in-out infinite}
 /* Individual rotate shares the pivot but leaves the GSAP transform and seek geometry untouched. */
 @keyframes arm-hint{0%,80%,100%{rotate:0deg}85%{rotate:1.45deg}91%{rotate:-1.1deg}96%{rotate:.5deg}}
 .arm-tooltip{position:absolute;left:62%;top:60%;width:max-content;padding:4px 6px;background:#171717;color:#fff;font-size:clamp(8px,.75vw,11px);font-weight:700;line-height:1.15;letter-spacing:.06em;opacity:0;pointer-events:none;rotate:-12deg}
 @media(hover:hover){
-  .tonearm:not(:disabled):hover img{filter:sepia(.12) saturate(1.2) brightness(1.12)}
-  .tonearm[data-gold=true]:not(:disabled):hover img,.tonearm[data-dragging=true]:hover img{filter:sepia(.18) saturate(1.2) brightness(1.15)}
+  .tonearm:hover:where(:not(:disabled)) img{filter:sepia(.67) saturate(1.8) brightness(1.10)}
   .tonearm:not(:disabled):hover .arm-tooltip{opacity:1}
 }
+.tonearm[data-dragging=true] img{filter:sepia(.8) saturate(1.95) brightness(1.13)}
 .tonearm:focus-visible{outline:0}
 .tonearm:focus-visible .arm-art{outline:2px solid #2455ff;border-radius:8px}
 .tonearm:focus-visible .arm-tooltip{opacity:1}

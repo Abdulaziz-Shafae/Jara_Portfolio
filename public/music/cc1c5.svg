@@ -1,25 +1,54 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="53.002" height="360.813" viewBox="0 0 53.002 360.813" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Tonearm" filter="url(#filter0_d_0_85)">
-<path id="Vector" d="M36.817 0H26.027C21.8556 0 18.474 2.91557 18.474 6.5121V26.9787C18.474 30.5752 21.8556 33.4908 26.027 33.4908H36.817C40.9884 33.4908 44.37 30.5752 44.37 26.9787V6.5121C44.37 2.91557 40.9884 0 36.817 0Z" fill="#0A0A0A"/>
-<path id="Vector_2" d="M31.422 58.6089C36.7852 58.6089 41.133 54.8603 41.133 50.2362C41.133 45.6121 36.7852 41.8635 31.422 41.8635C26.0588 41.8635 21.711 45.6121 21.711 50.2362C21.711 54.8603 26.0588 58.6089 31.422 58.6089Z" fill="#E3E3E3" stroke-width="3" stroke="#0A0A0A"/>
-<path id="Vector_3" d="M31.422 55.818V293.975L21.711 316.302" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke="url(#paint0_linear_0_85)"/>
-<path id="Vector_4" d="M12 310.72L35.738 306.069L38.975 336.769L15.237 341.42L12 310.72Z" fill="#0A0A0A"/>
-<path id="Vector_5" d="M30.3183 330.603L19.6333 331.898C18.4531 332.041 17.6308 332.981 17.7967 333.999L19.2983 343.211C19.4642 344.229 20.5554 344.938 21.7357 344.795L32.4207 343.5C33.6009 343.357 34.4232 342.416 34.2573 341.399L32.7557 332.186C32.5898 331.169 31.4986 330.46 30.3183 330.603Z" fill="#E52336"/>
-</g>
-<defs>
-<filter id="filter0_d_0_85" x="-2.158" y="0" width="55.16" height="369.514" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dx="-6" dy="10"/>
-<feGaussianBlur stdDeviation="3"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.35 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_85"/>
-<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_85" result="shape"/>
-</filter>
-<linearGradient id="paint0_linear_0_85" x1="21.711" y1="55.818" x2="31.422" y2="55.818" gradientUnits="userSpaceOnUse">
-<stop stop-color="#8F8F8F"/>
-<stop offset="0.45" stop-color="white"/>
-<stop offset="1" stop-color="#A9A9A9"/>
-</linearGradient>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="53.002" height="360.813" viewBox="0 0 53.002 360.813" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="housing">
+      <stop stop-color="#151619"/><stop offset=".22" stop-color="#45474b"/>
+      <stop offset=".37" stop-color="#54565a"/><stop offset=".56" stop-color="#27282b"/>
+      <stop offset=".84" stop-color="#151619"/><stop offset="1" stop-color="#0c0d0f"/>
+    </linearGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#563c1c"/><stop offset=".24" stop-color="#c6a15b"/>
+      <stop offset=".39" stop-color="#e5d0a0"/><stop offset=".63" stop-color="#ac8548"/>
+      <stop offset=".86" stop-color="#80602c"/><stop offset="1" stop-color="#4c3419"/>
+    </linearGradient>
+    <linearGradient id="chrome">
+      <stop stop-color="#404145"/><stop offset=".17" stop-color="#929496"/>
+      <stop offset=".30" stop-color="#f9faf7"/><stop offset=".43" stop-color="#e3e5e4"/>
+      <stop offset=".61" stop-color="#a1a3a2"/><stop offset=".78" stop-color="#5f6164"/>
+      <stop offset=".92" stop-color="#383a3d"/><stop offset="1" stop-color="#74777a"/>
+    </linearGradient>
+    <linearGradient id="tube-metal" href="#chrome" gradientUnits="userSpaceOnUse" x1="27.522" x2="35.322" y1="0" y2="0"/>
+    <linearGradient id="cartridge" x2=".85" y2="1">
+      <stop stop-color="#4a4b4d"/><stop offset=".45" stop-color="#252628"/><stop offset="1" stop-color="#101113"/>
+    </linearGradient>
+    <pattern id="machining" width="2.1" height="1" patternUnits="userSpaceOnUse">
+      <path d="M.35 0v1" stroke="#e0e0df" stroke-width=".35" opacity=".19"/>
+    </pattern>
+    <filter id="shadow" x="-8" y="-6" width="70" height="370" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="3.5" dy="5" stdDeviation="2.2" flood-color="#171411" flood-opacity=".45"/>
+    </filter>
+    <path id="tube" d="M31.422 55.818V283.975C31.422 298 26.65 304.94 21.711 316.302"/>
+    <path id="counterweight" d="M26.027 0h10.79c4.17 0 7.553 2.916 7.553 6.512v20.467c0 3.596-3.383 6.512-7.553 6.512h-10.79c-4.171 0-7.553-2.916-7.553-6.512V6.512C18.474 2.916 21.856 0 26.027 0z"/>
+  </defs>
+  <g filter="url(#shadow)">
+    <use href="#tube" fill="none" stroke="#38393b" stroke-width="8.3" stroke-linecap="round"/>
+    <path d="M27.4 17h8v40h-8z" fill="url(#chrome)"/>
+    <ellipse cx="31.422" cy="50.236" rx="10.5" ry="9.5" fill="url(#housing)"/>
+    <ellipse cx="31.422" cy="49.6" rx="8.5" ry="7.5" fill="url(#chrome)"/>
+    <use href="#counterweight" fill="url(#housing)"/>
+    <use href="#counterweight" fill="url(#machining)"/>
+    <path d="M20.1 4c2-2 5.1-2.5 8-2.5h8.3" fill="none" stroke="#b0b1b2" opacity=".52"/>
+    <path d="M18.474 11q12.948 2.4 25.896 0v3.5q-12.948 2.6-25.896 0zM18.474 24q12.948 2.4 25.896 0v3.1q-12.948 2.6-25.896 0z" fill="url(#brass)"/>
+    <path d="M25.5 34q5.922 1.7 11.844 0v5q-5.922 1.7-11.844 0z" fill="url(#brass)"/>
+    <path d="M31.422 55.818V284" fill="none" stroke="url(#tube-metal)" stroke-width="7.8" stroke-linecap="round"/>
+    <path d="M31.422 283.975C31.422 298 26.65 304.94 21.711 316.302" fill="none" stroke="#858688" stroke-width="7.8"/>
+    <path d="M30.25 282.9C30.25 297.3 25.6 304.3 20.4 315.95" fill="none" stroke="#f5f5f2" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M33.7 284C33.7 298 28.8 306 24.1 317" fill="none" stroke="#4f5154" stroke-width="1.65"/>
+    <path d="m20.9 306.1 7.7 3.35-2.56 5.9-7.65-3.4z" fill="url(#brass)"/>
+    <path d="M30.3183 330.603L19.6333 331.898C18.4531 332.041 17.6308 332.981 17.7967 333.999L19.2983 343.211C19.4642 344.229 20.5554 344.938 21.7357 344.795L32.4207 343.5C33.6009 343.357 34.4232 342.416 34.2573 341.399L32.7557 332.186C32.5898 331.169 31.4986 330.46 30.3183 330.603Z" fill="#a91d2c"/>
+    <path d="m12 310.72 23.738-4.651 3.237 30.7-23.738 4.651z" fill="#101113"/>
+    <path d="m13 311.5 21.4-4.3 2.6 25.9-21.1 5z" fill="url(#cartridge)"/>
+    <path d="m13 311.5 21.4-4.3-2 2.4-17.7 3.8 2.8 23.6-1.6 1.1z" fill="#777779" opacity=".54"/>
+    <path d="m18 327 15.2-2.9.7 5.6-15.2 3.2z" fill="url(#brass)"/>
+    <text x="19.5" y="330.8" transform="rotate(-11 19.5 330.8)" font-family="Arial,sans-serif" font-size="4.6" font-weight="700" fill="#322619">JARA</text>
+  </g>
 </svg>

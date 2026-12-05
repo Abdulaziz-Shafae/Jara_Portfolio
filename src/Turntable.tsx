@@ -4,10 +4,7 @@ import { asset } from './tracks'
 
 const layers = [
   ['ba1f4.svg', 53.46, 51.46, 331.08, 331.08],
-  ['2fbd1.svg', 458.16, 15.53, 79.68, 79.68],
-  ['74732.svg', 483.66, 41.03, 28.685, 28.685],
   ['9a955.png', 540.76, 135.86, 100.397, 100.397],
-  ['5dd20.svg', 556.1, 151.2, 69.72, 69.72],
 ] as const
 
 const record = { x: 53.46, y: 51.46, diameter: 331.08 }
@@ -131,13 +128,14 @@ export function Turntable({ platter, arm, playing, showHint, gold, busy, detache
     {layers.map(([file, x, y, w, h]) =>
       <img key={file} className="layer" style={box(x, y, w, h)} src={asset(file)} alt="" />)}
     <div className="platter-overlay layer" ref={platter} style={box(record.x, record.y, record.diameter, record.diameter)} aria-hidden="true">
-      <img className="record-sheen" src={asset('2d65b.png')} alt="" />
+      <div className="record-sheen" />
       <img className="spindle" src={asset('d9cbf.svg')} alt="" />
     </div>
+    <div className="pivot-base layer" style={box(pivot.x - 33.18, pivot.y - 33.18, 66.36, 66.36)} />
     <div className="arm-rest layer" style={box(483.5, 356.69, 29, 22)} />
     <div className="deck-led layer" style={box(583.46, 94.39, 15, 15)} data-lit={playing} aria-hidden="true">
       <svg viewBox="0 0 19 19">
-        <circle cx="9.5" cy="9.5" r="8.5" strokeWidth="2" stroke="white" />
+        <circle cx="9.5" cy="9.5" r="8" />
       </svg>
     </div>
     <span className="deck-label layer" style={box(578, 115, 27, 14)}>ON</span>

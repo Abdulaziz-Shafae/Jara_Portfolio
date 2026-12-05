@@ -20,6 +20,7 @@ export function PressMagazine() {
   const { region, stage, canvas, exit, actions, view, stops } = magazine
   const { mobile, reduced, active, moving } = view
   const last = stops.length - 1
+  const contents = stops.findIndex(stop => stop.includes(2))
   const current = stops[active]
   const start = active === 0
   const end = active === last
@@ -119,6 +120,13 @@ export function PressMagazine() {
         </div>
         <nav className="press-controls" aria-label="Magazine navigation">
           <button aria-label="Front cover" disabled={start && !moving} onClick={() => actions.current?.go(0)}>↺</button>
+          <button className="press-contents-control" aria-label="Table of Contents" title="Table of Contents"
+            disabled={active === contents && !moving} onClick={() => actions.current?.go(contents)}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"
+              stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M3 4.5h.5m-.5 4.5h.5m-.5 4.5h.5M7 4.5h8M7 9h8m-8 4.5h8" />
+            </svg>
+          </button>
           <button aria-label="Previous page" disabled={start && !moving} onClick={() => actions.current?.step(-1)}>‹</button>
           <output aria-live={moving ? 'off' : 'polite'}>{counter} / 16</output>
           <button aria-label="Next page" disabled={end && !moving} onClick={() => actions.current?.step(1)}>›</button>

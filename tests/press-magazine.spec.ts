@@ -30,6 +30,41 @@ test('opens the original artwork, navigates contents and preserves state when op
   await expect(page.locator('#after-magazine')).toBeInViewport()
 })
 
+test('the Table of Contents shortcut turns to the contents and synchronizes scroll', async ({ page, isMobile }) => {
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 664 })
+    await page.locator('.press-region').evaluate(region => window.scrollTo(0, (region as HTMLElement).offsetTop))
+  }
+  const controls = page.getByRole('navigation', { name: 'Magazine navigation' })
+  const shortcut = controls.getByRole('button', { name: 'Table of Contents' })
+  const stage = page.locator('.press-stage')
+  await expect(controls.getByRole('button').nth(1)).toHaveAccessibleName('Table of Contents')
+  await expect(shortcut).toHaveAttribute('title', 'Table of Contents')
+  const row = (await controls.boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(Math.abs(row.x + row.width / 2 - viewport.width / 2)).toBeLessThan(1)
+  expect(row.width).toBeLessThanOrEqual(viewport.width)
+
+  async function openContents() {
+    await expect(shortcut).toBeEnabled()
+    await shortcut.click()
+    await expect(stage).toHaveAttribute('data-moving', 'true')
+    await expect(stage).toHaveAttribute('data-moving', 'false')
+    await expect(controls.locator('output')).toHaveText(isMobile ? '02 / 16' : '02–03 / 16')
+    await expect(page.getByRole('navigation', { name: 'Contents', exact: true })
+      .getByRole('button', { name: 'Arab News, page 3' })).toBeVisible()
+    await expect(shortcut).toBeDisabled()
+    await expect.poll(() => page.locator('.press-region').evaluate(region => scrollY - (region as HTMLElement).offsetTop))
+      .toBeCloseTo(isMobile ? 245 : 320, 0)
+  }
+
+  await openContents()
+  await controls.getByRole('button', { name: 'Next page' }).click()
+  await expect(controls.locator('output')).toHaveText(isMobile ? '03 / 16' : '04–05 / 16')
+  await expect(stage).toHaveAttribute('data-moving', 'false')
+  await openContents()
+})
+
 test('supports reduced motion, scoped keyboard navigation and saved settings', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('.press-region')).toHaveAttribute('data-reduced', 'true')

@@ -178,6 +178,7 @@
 }
 .press-controls button:not(:disabled):hover { color: #fff; background: #2455ff; }
 .press-controls button:disabled { color: #ffffffab; background: transparent; border-color: #ffffff73; }
+.press-contents-control { display: grid; place-items: center; }
 .press-controls output {
   width: clamp(87px, 12vw, 130px);
   text-align: center;
@@ -186,6 +187,10 @@
   letter-spacing: .04em;
 }
 .press :is(.press-controls, .press-top) :focus-visible { outline-color: #fff; }
+@media (max-width: 350px) {
+  .press-controls button { width: clamp(34px, 13vw, 42px); height: clamp(34px, 13vw, 42px); }
+  .press-controls output { width: clamp(65px, 25vw, 82px); }
+}
 .press-tuning { position: relative; }
 .press-settings {
   position: absolute;

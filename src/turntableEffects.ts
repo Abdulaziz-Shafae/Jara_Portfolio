@@ -1,11 +1,11 @@
 export const effects = {
-  needleDrop: { label: 'Needle Drop', volume: 30 },
-  needleLift: { label: 'Needle Lift', volume: 20 },
-  scratch: { label: 'Vinyl Scratch', volume: 25 },
-  crackle: { label: 'Vinyl Crackle', volume: 8 },
-  buttonClick: { label: 'Button Click', volume: 35 },
-  recordPlacement: { label: 'Record Placement', volume: 25 },
-  recordRemoval: { label: 'Record Removal', volume: 25 },
+  needleDrop: { label: 'Needle Drop', volume: 50 },
+  needleLift: { label: 'Needle Lift', volume: 50 },
+  scratch: { label: 'Vinyl Scratch', volume: 7 },
+  crackle: { label: 'Vinyl Crackle', volume: 6 },
+  buttonClick: { label: 'Button Click', volume: 50 },
+  recordPlacement: { label: 'Record Placement', volume: 44 },
+  recordRemoval: { label: 'Record Removal', volume: 42 },
 } as const
 
 export type Effect = keyof typeof effects

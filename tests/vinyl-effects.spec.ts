@@ -49,10 +49,12 @@ test('auditions seven effects and persists, copies and resets settings', async (
   const gear = page.getByRole('button', { name: 'Sound effects settings' })
   await gear.click()
   expect((await read()).cues).toHaveLength(0)
+  const enabled = page.getByRole('checkbox', { name: 'Enable sound effects' })
+  await expect(enabled).toBeChecked()
 
   const initial = {
-    'Needle Drop': 30, 'Needle Lift': 20, 'Vinyl Scratch': 25, 'Vinyl Crackle': 8,
-    'Button Click': 35, 'Record Placement': 25, 'Record Removal': 25,
+    'Needle Drop': 50, 'Needle Lift': 50, 'Vinyl Scratch': 7, 'Vinyl Crackle': 6,
+    'Button Click': 50, 'Record Placement': 44, 'Record Removal': 42,
   }
   for (const [index, [name, value]] of Object.entries(initial).entries()) {
     await expect(page.getByRole('slider', { name, exact: true })).toHaveValue(String(value))
@@ -66,7 +68,7 @@ test('auditions seven effects and persists, copies and resets settings', async (
   await page.getByRole('button', { name: 'Copy Settings as JSON' }).click()
   await expect(page.getByText('Settings copied.')).toBeVisible()
   const copied = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()))
-  expect(copied).toMatchObject({ enabled: true, volumes: { scratch: 100, crackle: 8 } })
+  expect(copied).toMatchObject({ enabled: true, volumes: { scratch: 100, crackle: 6 } })
   await page.getByRole('checkbox', { name: 'Enable sound effects' }).uncheck()
   await expect(page.getByRole('button', { name: 'Preview Vinyl Scratch' })).toBeDisabled()
   await page.reload()
@@ -74,7 +76,9 @@ test('auditions seven effects and persists, copies and resets settings', async (
   await expect(scratch).toHaveValue('100')
   await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).not.toBeChecked()
   await page.getByRole('button', { name: 'Reset to Defaults' }).click()
-  await expect(scratch).toHaveValue('25')
+  for (const [name, value] of Object.entries(initial)) {
+    await expect(page.getByRole('slider', { name, exact: true })).toHaveValue(String(value))
+  }
   await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).toBeChecked()
 })
 

@@ -5,6 +5,8 @@ import { getPlayback } from './audio'
 import { Controls } from './Controls'
 import { grooveAngle, restAngle, Turntable } from './Turntable'
 import { asset, tracks } from './tracks'
+import { readEffects, saveEffects, TurntableEffects } from './turntableEffects'
+import { VinylEffectsSettings } from './VinylEffectsSettings'
 
 const config = { rpm: 100 / 3, returnTime: 0.52, loadTime: 0.57, ease: 'power2.inOut' }
 const firstTrack = 2
@@ -84,9 +86,14 @@ export function MusicSection() {
   const [duration, setDuration] = useState(0)
   const [visible, setVisible] = useState(false)
   const [status, setStatus] = useState('')
+  const [effectSettings, setEffectSettings] = useState(readEffects)
+  const settingsRef = useRef(effectSettings)
+  const sound = useRef<TurntableEffects>(null)
 
   useLayoutEffect(() => {
     const player = getPlayback()
+    const effects = new TurntableEffects(settingsRef.current)
+    sound.current = effects
     player.setVolume(0.8)
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const motor = { speed: 0 }
@@ -95,7 +102,7 @@ export function MusicSection() {
     let lastSelected = firstTrack
     let state: Mode = 'idle'
     let locked = false
-    let armSeek: { time: number; onGroove: boolean } | null = null
+    let armSeek: { time: number; onGroove: boolean; rotation: number; movedAt: number } | null = null
     let armOnRecord = false
     let inView = false
     let disposed = false
@@ -192,18 +199,26 @@ export function MusicSection() {
       return timeline
     }
 
+    function setContact(contact: boolean) {
+      if (contact === armOnRecord) return
+      armOnRecord = contact
+      effects.hit(contact ? 'needleDrop' : 'needleLift')
+      effects.setGroove(contact)
+    }
+
     function moveArm(sequence: gsap.core.Timeline, rotation: number, at: number) {
       const time = motion.matches ? 0 : 1
-      sequence.to(armElement, { scale: 1.025, duration: 0.07 * time }, at)
+      sequence.call(() => setContact(false), [], at)
+        .to(armElement, { scale: 1.025, duration: 0.07 * time }, at)
         .to(armElement, { rotation, duration: 0.23 * time, ease: config.ease }, at + 0.07 * time)
         .to(armElement, { scale: 1, duration: 0.1 * time }, at + 0.30 * time)
+      if (rotation !== restAngle) sequence.call(() => setContact(true), [], at + 0.4 * time)
     }
 
     function parkAtEnd() {
       const sequence = begin()
       pausePlayback()
       changeMode('stopped')
-      armOnRecord = false
       setMotor(0, 0.55)
       moveArm(sequence, restAngle, 0)
       sequence.call(finish)
@@ -224,7 +239,7 @@ export function MusicSection() {
         finish()
       }
       setMotor(0, 0.44)
-      armOnRecord = false
+      setContact(false)
       gsap.to(armElement, { rotation: restAngle, duration: motion.matches ? 0 : 0.28 })
       changeMode('paused')
       setStatus('Audio could not start. Press Play to try again.')
@@ -254,13 +269,13 @@ export function MusicSection() {
       setCurrentTime(player.time)
       setMotor(0, 0.55)
       changeMode(stop ? 'stopped' : 'paused')
-      armOnRecord = false
       moveArm(sequence, restAngle, 0)
       sequence.call(finish)
     }
 
     function toggle(fromArm = false) {
       if (selected === null || locked || armSeek) return
+      effects.unlock()
       if (fromArm) setArmUsed(true)
       if (wantsPlayback || state === 'playing') {
         halt(false)
@@ -276,9 +291,9 @@ export function MusicSection() {
 
     function select(next: number | null) {
       if (locked || armSeek || next === selected) return
+      effects.unlock()
       const sequence = begin()
       const previous = selected
-      armOnRecord = false
       const time = motion.matches ? 0 : 1
       pausePlayback()
       changeMode('switching')
@@ -287,13 +302,18 @@ export function MusicSection() {
 
       function transfer(index: number, from: number, to: number, seconds: number, at: number) {
         const path = { track: index, from, to, progress: 0 }
-        sequence.call(() => { flight = path; paintLayout() }, [], at)
+        sequence.call(() => {
+          flight = path
+          paintLayout()
+          if (from === deckPosition) effects.hit('recordRemoval')
+        }, [], at)
           .to(path, { progress: 1, duration: seconds * time, ease: config.ease, onUpdate: () => paintDisc(index) }, at)
           .call(() => {
             flight = null
             selected = to === deckPosition ? index : null
             paintLayout()
             setTrack(selected)
+            if (to === deckPosition) effects.hit('recordPlacement')
           }, [], at + seconds * time)
       }
 
@@ -328,7 +348,14 @@ export function MusicSection() {
     }
 
     controller.current = {
-      toggle, startStop: () => wantsPlayback || state === 'playing' ? halt(true) : toggle(), select,
+      toggle, select,
+      startStop: () => {
+        if (selected === null || locked || armSeek) return
+        effects.unlock()
+        effects.hit('buttonClick')
+        if (wantsPlayback || state === 'playing') halt(true)
+        else toggle()
+      },
       step: delta => select((lastSelected + delta + tracks.length) % tracks.length),
       seek: time => {
         if (locked || armSeek || selected === null) return
@@ -354,7 +381,11 @@ export function MusicSection() {
       startArmSeek: () => {
         if (locked || armSeek || selected === null || player.duration <= 0) return false
         pausePlayback()
-        armSeek = { time: player.time, onGroove: false }
+        effects.unlock()
+        armSeek = {
+          time: player.time, onGroove: armOnRecord,
+          rotation: Number(gsap.getProperty(armElement, 'rotation')), movedAt: performance.now() - 16,
+        }
         setCurrentTime(armSeek.time)
         seekTween?.kill()
         seekMotion.offset = 0
@@ -368,7 +399,16 @@ export function MusicSection() {
         if (!armSeek) return
         rotateArm(rotation)
         armSeek.onGroove = progress !== null
-        if (progress === null) return
+        setContact(armSeek.onGroove)
+        const now = performance.now()
+        const speed = Math.abs(rotation - armSeek.rotation) * 1000 / Math.max(8, now - armSeek.movedAt)
+        armSeek.rotation = rotation
+        armSeek.movedAt = now
+        if (progress === null) {
+          effects.stopScratch()
+          return
+        }
+        effects.scratch(speed)
         armSeek.time = progress * player.duration
         setDuration(player.duration)
         setCurrentTime(armSeek.time)
@@ -377,9 +417,10 @@ export function MusicSection() {
         if (!armSeek) return
         const { time, onGroove } = armSeek
         armSeek = null
+        effects.stopScratch()
+        effects.unlock()
         player.seek(time)
         setCurrentTime(player.time)
-        armOnRecord = onGroove
         if (!onGroove) {
           const sequence = begin()
           changeMode('parked')
@@ -428,9 +469,14 @@ export function MusicSection() {
       }
     })
     player.load(tracks[firstTrack])
+    const silenceEffects = () => effects.silence()
+    window.addEventListener('pagehide', silenceEffects)
 
     return () => {
       disposed = true
+      window.removeEventListener('pagehide', silenceEffects)
+      effects.dispose()
+      sound.current = null
       controller.current = null
       unsubscribe()
       player.load(null)
@@ -450,7 +496,15 @@ export function MusicSection() {
   return <main>
     <BackToLab />
     <section className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title">
-      <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr /></div>
+      <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr />
+        <VinylEffectsSettings settings={effectSettings} onChange={settings => {
+          settingsRef.current = settings
+          setEffectSettings(settings)
+          saveEffects(settings)
+          sound.current?.update(settings)
+          sound.current?.unlock()
+        }} onPreview={effect => void sound.current?.preview(effect)} />
+      </div>
       <header className="title">
         <h1 id="music-title">MUSIC</h1>
         <p>Produced and creative-directed by Jara.</p>

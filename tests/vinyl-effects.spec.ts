@@ -1,0 +1,163 @@
+import { expect, test, type Page } from '@playwright/test'
+
+type Cue = { id: number; seconds: number; loop: boolean; resting: boolean; scale: number; flight: number; loaded: string | undefined }
+type Probe = { cues: Cue[]; stops: number[]; scratchRates: number[] }
+
+async function probeAudio(page: Page) {
+  await page.addInitScript(() => {
+    const log: Probe = { cues: [], stops: [], scratchRates: [] }
+    Object.assign(window, { soundProbe: log })
+    const ids = new WeakMap<AudioBufferSourceNode, number>()
+    const start = AudioBufferSourceNode.prototype.start
+    const stop = AudioBufferSourceNode.prototype.stop
+    const create = AudioContext.prototype.createBufferSource
+    AudioContext.prototype.createBufferSource = function () {
+      const source = create.call(this)
+      const target = source.playbackRate.setTargetAtTime.bind(source.playbackRate)
+      source.playbackRate.setTargetAtTime = (value, time, constant) => {
+        log.scratchRates.push(value)
+        return target(value, time, constant)
+      }
+      return source
+    }
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      const arm = document.querySelector('.tonearm')!
+      const matrix = new DOMMatrix(getComputedStyle(arm).transform)
+      const id = log.cues.length
+      ids.set(this, id)
+      log.cues.push({
+        id, seconds: this.buffer!.duration, loop: this.loop,
+        resting: Math.abs(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 29) < 0.01,
+        scale: Math.hypot(matrix.a, matrix.b),
+        flight: document.querySelectorAll('.disc[data-position=flight]').length,
+        loaded: document.querySelector<HTMLElement>('.platter-overlay')?.dataset.loaded,
+      })
+      return start.apply(this, args)
+    }
+    AudioBufferSourceNode.prototype.stop = function (...args: Parameters<typeof stop>) {
+      log.stops.push(ids.get(this)!)
+      return stop.apply(this, args)
+    }
+  })
+  return () => page.evaluate(() => (window as Window & { soundProbe: Probe }).soundProbe)
+}
+
+test('auditions seven effects and persists, copies and resets settings', async ({ page, context }) => {
+  const read = await probeAudio(page)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/poc/vinyl-player')
+  const gear = page.getByRole('button', { name: 'Sound effects settings' })
+  await gear.click()
+  expect((await read()).cues).toHaveLength(0)
+
+  const initial = {
+    'Needle Drop': 30, 'Needle Lift': 20, 'Vinyl Scratch': 25, 'Vinyl Crackle': 8,
+    'Button Click': 35, 'Record Placement': 25, 'Record Removal': 25,
+  }
+  for (const [index, [name, value]] of Object.entries(initial).entries()) {
+    await expect(page.getByRole('slider', { name, exact: true })).toHaveValue(String(value))
+    await page.getByRole('button', { name: 'Preview ' + name, exact: true }).click()
+    await expect.poll(async () => (await read()).cues.length).toBe(index + 1)
+  }
+  expect((await read()).cues.map(cue => Number(cue.seconds.toFixed(2)))).toEqual([.24, .24, 1.13, 7, .24, .24, .24])
+
+  const scratch = page.getByRole('slider', { name: 'Vinyl Scratch', exact: true })
+  await scratch.press('End')
+  await page.getByRole('button', { name: 'Copy Settings as JSON' }).click()
+  await expect(page.getByText('Settings copied.')).toBeVisible()
+  const copied = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()))
+  expect(copied).toMatchObject({ enabled: true, volumes: { scratch: 100, crackle: 8 } })
+  await page.getByRole('checkbox', { name: 'Enable sound effects' }).uncheck()
+  await expect(page.getByRole('button', { name: 'Preview Vinyl Scratch' })).toBeDisabled()
+  await page.reload()
+  await gear.click()
+  await expect(scratch).toHaveValue('100')
+  await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).not.toBeChecked()
+  await page.getByRole('button', { name: 'Reset to Defaults' }).click()
+  await expect(scratch).toHaveValue('25')
+  await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).toBeChecked()
+})
+
+test('synchronizes contact, record transfer and touch or mouse scratching with independent music', async ({ page }, info) => {
+  test.setTimeout(60000)
+  const read = await probeAudio(page)
+  await page.goto('/poc/vinyl-player')
+  const music = page.locator('.music')
+  const stop = page.locator('.stop')
+  const progress = page.getByRole('slider', { name: 'Playback progress' })
+  const gear = page.getByRole('button', { name: 'Sound effects settings' })
+  await expect.poll(() => progress.evaluate((element: HTMLInputElement) => Number(element.max))).toBeGreaterThan(1)
+
+  await stop.click()
+  await expect(music).toHaveAttribute('data-mode', 'playing')
+  const start = (await read()).cues
+  expect(start).toHaveLength(3)
+  expect(start[0]).toMatchObject({ resting: true, loop: false })
+  expect(start[1]).toMatchObject({ resting: false, loop: false })
+  expect(start[1].scale).toBeCloseTo(1, 4)
+  expect(start[2]).toMatchObject({ seconds: 7, loop: true })
+  await progress.press('Home')
+  await page.waitForTimeout(350)
+  expect((await read()).cues).toHaveLength(3)
+
+  const arm = page.locator('.tonearm')
+  const deck = page.locator('.deck')
+  await deck.scrollIntoViewIfNeeded()
+  const art = (await arm.locator('img').boundingBox())!
+  const frame = (await deck.boundingBox())!
+  const from = { x: art.x + art.width / 2, y: art.y + art.height / 2 }
+  const pivot = { x: 333.36 + 204.073 * .802, y: 6.91 + 332.397 * .164 }
+  const x = (from.x - frame.x) * 664 / frame.width - pivot.x
+  const y = (from.y - frame.y) * 451 / frame.height - pivot.y
+  const destination = (angle: number) => ({
+    x: frame.x + (pivot.x + x * Math.cos(angle) - y * Math.sin(angle)) * frame.width / 664,
+    y: frame.y + (pivot.y + x * Math.sin(angle) + y * Math.cos(angle)) * frame.height / 451,
+  })
+  const touch = info.project.name === 'mobile' ? await page.context().newCDPSession(page) : null
+  if (touch) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [destination(.085)] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [destination(.17)] })
+  } else {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    const to = destination(.17)
+    await page.mouse.move(to.x, to.y, { steps: 5 })
+  }
+  const during = await read()
+  const scratch = during.cues.find(cue => cue.loop && Math.abs(cue.seconds - 1.13) < .001)
+  expect(scratch).toBeDefined()
+  expect(during.stops).not.toContain(scratch!.id)
+  expect(during.scratchRates.length).toBeGreaterThan(0)
+  const atRelease = Number(await progress.inputValue())
+  if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  else await page.mouse.up()
+  expect((await read()).stops).toContain(scratch!.id)
+  await expect(music).toHaveAttribute('data-mode', 'playing')
+
+  await gear.click()
+  await page.getByRole('checkbox', { name: 'Enable sound effects' }).uncheck()
+  expect((await read()).stops).toContain(start[2].id)
+  const count = (await read()).cues.length
+  await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(atRelease + .2)
+  await expect(page.getByRole('slider', { name: 'Volume', exact: true })).toHaveValue('80')
+  await page.getByRole('checkbox', { name: 'Enable sound effects' }).check()
+  await gear.click()
+  expect((await read()).cues).toHaveLength(count + 1)
+
+  await stop.click()
+  await expect(stop).toBeEnabled()
+  const halted = (await read()).cues
+  expect(halted.slice(count + 1)).toHaveLength(2)
+  expect(halted.at(-1)).toMatchObject({ resting: false, loop: false })
+
+  const beforeTransfer = halted.length
+  await page.getByRole('button', { name: 'Play Lowkey' }).click()
+  await expect(music).toHaveAttribute('data-mode', 'playing')
+  const transfer = (await read()).cues.slice(beforeTransfer)
+  expect(transfer).toHaveLength(4)
+  expect(transfer[0]).toMatchObject({ flight: 1, loaded: 'false', resting: true })
+  expect(transfer[1]).toMatchObject({ flight: 0, loaded: 'true', resting: true })
+  expect(transfer[2]).toMatchObject({ resting: false, loop: false })
+  expect(transfer[3]).toMatchObject({ seconds: 7, loop: true })
+})

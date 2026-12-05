@@ -79,9 +79,13 @@ test('tonearm tap, hold and drag keep their feedback without browser highlightin
       await page.touchscreen.tap(point.x, point.y)
       await expect(player).toHaveAttribute('data-mode', mode)
     }
+    // Start the cancellation probe in the middle of the playable arc.
+    const length = await progress.evaluate((input: HTMLInputElement) => Number(input.max))
+    await progress.fill(String(length * .5))
+    await page.waitForTimeout(350)
     const point = await gripCenter()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + 14, y: point.y + 6 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x - 7, y: point.y - 2 }] })
     await expect(arm).toHaveAttribute('data-dragging', 'true')
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     await expect(arm).not.toHaveAttribute('data-held')

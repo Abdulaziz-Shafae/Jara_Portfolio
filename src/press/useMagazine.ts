@@ -21,6 +21,7 @@ type Actions = {
 
 export function useMagazine(settings: Settings) {
   const region = useRef<HTMLElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const exit = useRef<HTMLDivElement>(null)
   const settingsRef = useRef(settings)
@@ -43,7 +44,8 @@ export function useMagazine(settings: Settings) {
     const narrow = matchMedia(mobileQuery)
     const motion = matchMedia(motionQuery)
     const sound = new PaperSound()
-    const renderer = createRenderer(canvas.current!, requestFrame)
+    const surface = stage.current!
+    const renderer = createRenderer(canvas.current!, surface, requestFrame)
     let isMobile = narrow.matches
     let reduced = motion.matches
     let stops = isMobile ? mobile : desktop
@@ -278,7 +280,7 @@ export function useMagazine(settings: Settings) {
       if (adjacent === base || reduced) return
       cancel()
       event.currentTarget.setPointerCapture(event.pointerId)
-      const rect = canvas.current!.getBoundingClientRect()
+      const rect = surface.getBoundingClientRect()
       const width = Math.min((rect.width - (isMobile ? 25 : 44)) / (isMobile ? 1 : 2), (rect.height - 23) * 440 / 590, 440)
       const lower = Number.isInteger(position) ? Math.min(base, adjacent) : Math.floor(position)
       drag = { id: event.pointerId, x: event.clientX, width, lower, upper: lower + 1, value: position, moved: false }
@@ -352,5 +354,5 @@ export function useMagazine(settings: Settings) {
       sound.dispose()
     }
   }, [])
-  return { region, canvas, exit, actions, view, stops: view.mobile ? mobile : desktop }
+  return { region, stage, canvas, exit, actions, view, stops: view.mobile ? mobile : desktop }
 }

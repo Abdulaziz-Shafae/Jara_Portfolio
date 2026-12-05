@@ -96,3 +96,58 @@ test('keeps a grabbed sheet under the pointer and completes the drag', async ({ 
   await expect(page.locator('.press-controls output')).toHaveText(isMobile ? '02 / 16' : '02–03 / 16')
   await expect(page.locator('.press-stage')).toHaveAttribute('data-moving', 'false')
 })
+
+test('draws the turning sheet over the interface and ends on one closed cover', async ({ page, isMobile }) => {
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1120, height: 630 })
+    await page.locator('.press-region').evaluate(region => window.scrollTo(0, (region as HTMLElement).offsetTop))
+  }
+  const stage = page.locator('.press-stage')
+  const next = page.getByRole('button', { name: 'Next page', exact: true })
+  const backCover = page.getByRole('button', { name: 'Back cover', exact: true })
+  await next.click()
+  await expect(stage).toHaveAttribute('data-state', 'open')
+  await expect(stage).toHaveAttribute('data-moving', 'false')
+
+  const paper = (await page.locator('.press-slot-0').boundingBox())!
+  const edge = (await page.getByRole('button', { name: 'Turn forward', exact: true }).boundingBox())!
+  const x = edge.x + edge.width * .95
+  const y = edge.y + edge.height * .42
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - paper.width * .42, y, { steps: 12 })
+  await expect(stage).toHaveAttribute('data-moving', 'true')
+  await expect(stage).toHaveCSS('z-index', '2')
+  await expect.poll(() => stage.locator('canvas').evaluate(canvas => {
+    const bounds = canvas.getBoundingClientRect()
+    const frame = canvas.parentElement!.getBoundingClientRect()
+    const scale = canvas.height / bounds.height
+    const pixels = canvas.getContext('2d')!
+    const opaque = (y: number) => pixels.getImageData(0, Math.round((y - bounds.top) * scale), canvas.width, 1)
+      .data.some((value, i) => i % 4 === 3 && value > 240)
+    return [opaque(frame.top - 1), opaque(frame.bottom + 1)]
+  })).toEqual([true, true])
+  await expect(next).toHaveJSProperty('disabled', false)
+  await expect(stage.locator('canvas')).toHaveCSS('pointer-events', 'none')
+  await page.mouse.up()
+
+  await backCover.click()
+  await expect(stage).toHaveAttribute('data-state', 'back')
+  await expect(stage).toHaveAttribute('data-moving', 'false')
+  await expect(backCover).toBeDisabled()
+  await expect(next).toBeDisabled()
+  await expect(stage.locator('article')).toHaveCount(1)
+  await expect(stage.getByRole('link', { name: /Read article on Jamalouki/ })).toBeVisible()
+  const edgePixels = await stage.locator('canvas').evaluate(canvas => {
+    const bounds = canvas.getBoundingClientRect()
+    const cover = canvas.parentElement!.querySelector('article')!.getBoundingClientRect()
+    const x = (coordinate: number) => Math.round((coordinate - bounds.left) * canvas.width / bounds.width)
+    const y = Math.round((cover.top + cover.height / 2 - bounds.top) * canvas.height / bounds.height)
+    const context = canvas.getContext('2d')!
+    return [cover.left - 1.5, cover.right + 1.5].map(edge => context.getImageData(x(edge), y, 1, 1).data[3])
+  })
+  expect(Math.max(...edgePixels)).toBeLessThan(128)
+  await page.evaluate(() => window.scrollBy(0, innerHeight))
+  await expect(page.locator('#after-magazine')).toBeInViewport({ ratio: .95 })
+  await expect(stage).not.toBeInViewport()
+})

@@ -12,7 +12,7 @@ function format(number: number) { return String(number).padStart(2, '0') }
 export function PressMagazine() {
   const [settings, setSettings] = useState(() => normalize(readStorage('settings', null)))
   const magazine = useMagazine(settings)
-  const { region, canvas, exit, actions, view, stops } = magazine
+  const { region, stage, canvas, exit, actions, view, stops } = magazine
   const { mobile, reduced, active, moving } = view
   const last = stops.length - 1
   const current = stops[active]
@@ -58,7 +58,7 @@ export function PressMagazine() {
           <SettingsPanel settings={settings} setSettings={setSettings} preview={() => actions.current?.preview()} />
         </div>
         <h1 id="press-title">JARA IN THE PRESS</h1>
-        <div className="press-stage" data-layout={mobile ? 'single' : 'spread'}
+        <div ref={stage} className="press-stage" data-layout={mobile ? 'single' : 'spread'}
           data-state={start ? 'front' : end ? 'back' : 'open'} data-moving={moving}>
           <canvas ref={canvas} aria-hidden="true" />
           <div className="press-overlay">

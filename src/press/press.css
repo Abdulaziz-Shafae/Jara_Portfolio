@@ -58,8 +58,18 @@
   container-type: size;
   isolation: isolate;
 }
-.press-stage canvas, .press-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.press-stage[data-moving="true"] { z-index: 2; }
+.press-stage canvas {
+  position: absolute;
+  top: calc(-20% - 12px);
+  left: 0;
+  width: 100%;
+  height: calc(140% + 24px);
+  pointer-events: none;
+}
 .press-overlay {
+  position: absolute;
+  inset: 0;
   --pw: min(calc((100cqw - 44px) / 2), calc((100cqh - 23px) * 440 / 590), 440px);
   --ph: calc(var(--pw) * 590 / 440);
   --top: calc((100% - var(--ph)) / 2 - 3px);

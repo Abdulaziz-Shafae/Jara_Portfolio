@@ -13,7 +13,7 @@ function sides(pages: number[]): Sheet {
   return pages[0] === 16 ? { left: 16 } : { right: pages[0] }
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
+export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement, redraw: () => void) {
   const ctx = canvas.getContext('2d', { alpha: true })!
   const textures = new Map<number, HTMLImageElement>()
   const decoded = new Set<HTMLImageElement>()
@@ -49,23 +49,27 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
   }
 
   function paint(stops: number[][], mobile: boolean, progress: number, speed: number, grip: number, settings: Settings, time: number) {
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
-    if (!width || !height) return
+    const width = stage.clientWidth
+    const height = stage.clientHeight
+    const canvasHeight = canvas.clientHeight
+    if (width <= 44 || height <= 23 || !canvasHeight) return
     const dpr = Math.min(devicePixelRatio || 1, 2)
     const pixelWidth = Math.round(width * dpr)
-    const pixelHeight = Math.round(height * dpr)
+    const pixelHeight = Math.round(canvasHeight * dpr)
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth
       canvas.height = pixelHeight
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, width, height)
+    ctx.clearRect(0, 0, width, canvasHeight)
+    // The canvas extends into the interface rows. Keep book geometry and
+    // pointer coordinates anchored to the original stage.
+    ctx.translate(0, (canvasHeight - height) / 2)
 
     const final = stops.length - 1
     const index = Math.min(final - 1, Math.floor(progress))
     const fraction = progress - index
-    const turning = fraction > .00001 && fraction < .99999
+    const turning = fraction > 0 && fraction < 1
     const active = stops[Math.round(progress)]
     const current = sides(stops[index])
     const next = sides(stops[index + 1])
@@ -73,6 +77,7 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
     const w = Math.min((width - (mobile ? 25 : 44)) / spreadFactor, (height - 23) * ratio, 440)
     const h = w / ratio
     const y = (height - h) / 2 - 3
+    const corner = w / 35
     const cover = index === 0 || index === final - 1
     const centerOffset = (i: number) => i === 0 ? -w / 2 : i === final ? w / 2 : 0
     const spine = mobile ? (width - w) / 2 : width / 2 + mix(centerOffset(index), centerOffset(index + 1), ease(fraction))
@@ -81,8 +86,11 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
     const leftCount = (physicalPage - 1) / 2
     const rightCount = (16 - physicalPage) / 2
     const closed = !turning && (active[0] === 1 || active[0] === 16)
-    const leftVisible = !mobile && (progress > .001 || active[0] === 16)
-    const rightVisible = mobile || progress < final - .001
+
+    function outline(x: number, top: number, width: number, direction: number, radius = corner) {
+      ctx.beginPath()
+      ctx.roundRect(x, top, width, h, direction === 1 ? [0, radius, radius, 0] : [radius, 0, 0, radius])
+    }
 
     function paperStack(x: number, count: number, direction: number) {
       if (count <= .02) return
@@ -93,16 +101,15 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
       ctx.shadowOffsetX = 4 * dpr
       ctx.shadowOffsetY = (7 + depth * .45) * dpr
       ctx.fillStyle = '#202535'
-      ctx.beginPath()
-      ctx.roundRect(x + direction * depth * .24, y + depth, w, h, 2)
+      const inset = Math.min(w * .009, 1.8)
+      outline(x + inset, y + depth, w - inset * 2, direction)
       ctx.fill()
       ctx.restore()
       for (let i = Math.ceil(count); i >= 0; i--) {
         const z = 1 + Math.min(i, count) * leaf * 1.64
-        const irregularity = Math.sin(i * 3.13 + direction) * leaf * .65
-        ctx.fillStyle = i === Math.ceil(count) ? '#1a1b25' : i % 2 ? '#d8d1c3' : '#f2eee4'
-        ctx.beginPath()
-        ctx.roundRect(x + direction * (z * .36 + irregularity), y + z, w, h, 2)
+        const trim = inset + (1 + Math.sin(i * 2.3)) * leaf * .13
+        ctx.fillStyle = i === Math.ceil(count) ? '#343038' : i % 2 ? '#bdb5a6' : '#e2dbcb'
+        outline(x + trim, y + z, w - trim * 2, direction)
         ctx.fill()
       }
     }
@@ -111,9 +118,7 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
       if (!number) return
       const texture = load(number)
       ctx.save()
-      ctx.beginPath()
-      const corner = w / 44
-      ctx.roundRect(x, y, w, h, direction === 1 ? [0, corner, corner, 0] : [corner, 0, 0, corner])
+      outline(x, y, w, number % 2 === 0 ? -1 : 1)
       ctx.clip()
       ctx.fillStyle = '#f6f3eb'
       ctx.fillRect(x, y, w, h)
@@ -139,11 +144,16 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
       ctx.restore()
     }
 
-    if (leftVisible && progress >= 1) paperStack(spine - w, leftCount, -1)
-    if (rightVisible) paperStack(spine, mobile ? Math.max(leftCount, rightCount) : rightCount, 1)
     if (!turning) {
-      if (mobile || active.length === 1) paper(active[0], mobile || active[0] === 1 ? spine : spine - w, active[0] === 16 ? -1 : 1)
-      else {
+      if (mobile || closed) {
+        const number = active[0]
+        const direction = number % 2 === 0 ? -1 : 1
+        const x = !mobile && number === 16 ? spine - w : spine
+        paperStack(x, Math.max(leftCount, rightCount), direction)
+        paper(number, x, mobile && !closed ? 1 : direction)
+      } else {
+        paperStack(spine - w, leftCount, -1)
+        paperStack(spine, rightCount, 1)
         paper(active[0], spine - w, -1)
         paper(active[1], spine, 1)
       }
@@ -151,8 +161,13 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
     }
 
     const singleClosing = mobile && index === final - 1
-    if (mobile) paper(stops[singleClosing ? index : index + 1][0], spine, 1)
-    else {
+    if (mobile) {
+      const backing = stops[singleClosing ? index : index + 1][0]
+      paperStack(spine, Math.max(leftCount, rightCount), backing % 2 === 0 ? -1 : 1)
+      paper(backing, spine, 1)
+    } else {
+      if (current.left) paperStack(spine - w, leftCount, -1)
+      if (next.right) paperStack(spine, rightCount, 1)
       paper(current.left, spine - w, -1)
       paper(next.right, spine, 1)
     }
@@ -170,7 +185,7 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
     const tilt = clamp(grip, -1, 1) * arc * (cover ? .018 : .06)
 
     // Integrate along the sheet so its length stays constant as the tangent turns.
-    const vertices = [{ x: hinge, y, scale: 1, z: originZ }]
+    const vertices = [{ x: hinge, y, scale: 1, z: originZ, trim: 0 }]
     let x = 0
     let z = originZ
     for (let i = 1; i <= strips; i++) {
@@ -179,10 +194,12 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
       x += Math.cos(tangent) * w / strips
       z += Math.sin(tangent) * w / strips
       const scale = 1 + z / (w * 5.5)
-      vertices.push({ x: hinge + x * scale, y: y - (scale - 1) * h / 2 + tilt * h * u * u, scale, z })
+      const distance = w * (1 - i / strips)
+      const arcX = Math.max(0, corner - distance)
+      const trim = (corner - Math.sqrt(Math.max(0, corner ** 2 - arcX ** 2))) * scale
+      vertices.push({ x: hinge + x * scale, y: y - (scale - 1) * h / 2 + tilt * h * u * u, scale, z, trim })
     }
 
-    const edge = vertices[strips]
     const shadowLeft = mobile ? spine : current.left ? spine - w : spine
     const shadowRight = mobile || next.right ? spine + w : spine
     if (shadowRight > shadowLeft) {
@@ -199,61 +216,61 @@ export function createRenderer(canvas: HTMLCanvasElement, redraw: () => void) {
       ctx.restore()
     }
 
-    // In single-page mode the moving sheet can curl into the left margin,
-    // while the next page remains fixed at the reading position.
-    if (!mobile || singleClosing || edge.x >= spine - w * .3) {
-      const segments = Array.from({ length: strips }, (_, i) => i)
-      segments.sort((a, b) => vertices[a].z + vertices[a + 1].z - vertices[b].z - vertices[b + 1].z)
-      for (const i of segments) {
-        const a = vertices[i]
-        const b = vertices[i + 1]
-        const dx = b.x - a.x
-        if (Math.abs(dx) < .035) continue
-        const backside = dx < 0
-        const texture = backside ? reverse : front
-        const width = Math.abs(dx)
-        const overlap = Math.min(.8 / dpr, width * .35)
-        const stripWidth = width + overlap
-        const scale = (a.scale + b.scale) / 2
-        const start = backside ? b : a
-        const end = backside ? a : b
-        const topSlope = (end.y - start.y) / width
-        const bottomSlope = topSlope + (end.scale - start.scale) * h / width
-        const bleed = 1 + Math.abs(a.scale - b.scale) * h / 2
-        // Clip each projected quad separately. The silhouette of the whole
-        // sheet can self-intersect when both sides of the fold face the viewer.
-        ctx.save()
-        ctx.beginPath()
-        ctx.moveTo(start.x, start.y)
-        ctx.lineTo(end.x + overlap, end.y + topSlope * overlap)
-        ctx.lineTo(end.x + overlap, end.y + h * end.scale + bottomSlope * overlap)
-        ctx.lineTo(start.x, start.y + h * start.scale)
-        ctx.closePath()
-        ctx.clip()
-        ctx.transform(1, topSlope, 0, scale, start.x, start.y)
-        if (decoded.has(texture)) {
-          const source = texture.naturalWidth / strips
-          const column = backside ? strips - 1 - i : i
-          ctx.drawImage(texture, source * column, 0, source, texture.naturalHeight, 0, -bleed, stripWidth, h + bleed * 2)
-        } else {
-          ctx.fillStyle = '#f5f0e7'
-          ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
-        }
-        const slope = dx / (w / strips)
-        const reflected = Math.pow(Math.max(0, 1 - Math.abs(slope - .53)), 5) * settings.reflection * arc
-        ctx.fillStyle = 'rgba(255,252,238,' + reflected + ')'
-        ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
-        ctx.fillStyle = 'rgba(14,14,27,' + clamp((1 - Math.abs(slope)) * .24 * settings.shadow * arc) + ')'
-        ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
-        ctx.restore()
-      }
-      ctx.strokeStyle = cover ? '#78716c' : '#e8e0d2'
-      ctx.lineWidth = cover ? 1.25 : Math.max(.5, leaf)
+    ctx.save()
+    if (singleClosing) {
+      // The cover swings in from the far side of the mobile reading surface.
+      // Keep the underneath face behind the hinge until it enters the book.
       ctx.beginPath()
-      ctx.moveTo(edge.x, edge.y)
-      ctx.lineTo(edge.x, edge.y + h * edge.scale)
-      ctx.stroke()
+      ctx.rect(0, -(canvasHeight - height) / 2, hinge, canvasHeight)
+      ctx.clip()
     }
+    const segments = Array.from({ length: strips }, (_, i) => i)
+    segments.sort((a, b) => vertices[a].z + vertices[a + 1].z - vertices[b].z - vertices[b + 1].z)
+    for (const i of segments) {
+      const a = vertices[i]
+      const b = vertices[i + 1]
+      const dx = b.x - a.x
+      if (Math.abs(dx) < .035) continue
+      const backside = dx < 0
+      const texture = backside ? reverse : front
+      const width = Math.abs(dx)
+      const overlap = Math.min(.8 / dpr, width * .35)
+      const stripWidth = width + overlap
+      const scale = (a.scale + b.scale) / 2
+      const start = backside ? b : a
+      const end = backside ? a : b
+      const topSlope = (end.y - start.y) / width
+      const trimSlope = (end.trim - start.trim) / width
+      const bottomSlope = topSlope + (end.scale - start.scale) * h / width - trimSlope
+      const bleed = 1 + Math.abs(a.scale - b.scale) * h / 2
+      // Clip each projected quad separately. The silhouette of the whole
+      // sheet can self-intersect when both sides of the fold face the viewer.
+      ctx.save()
+      ctx.beginPath()
+      ctx.moveTo(start.x, start.y + start.trim)
+      ctx.lineTo(end.x + overlap, end.y + end.trim + (topSlope + trimSlope) * overlap)
+      ctx.lineTo(end.x + overlap, end.y + h * end.scale - end.trim + bottomSlope * overlap)
+      ctx.lineTo(start.x, start.y + h * start.scale - start.trim)
+      ctx.closePath()
+      ctx.clip()
+      ctx.transform(1, topSlope, 0, scale, start.x, start.y)
+      if (decoded.has(texture)) {
+        const source = texture.naturalWidth / strips
+        const column = backside ? strips - 1 - i : i
+        ctx.drawImage(texture, source * column, 0, source, texture.naturalHeight, 0, -bleed, stripWidth, h + bleed * 2)
+      } else {
+        ctx.fillStyle = '#f5f0e7'
+        ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
+      }
+      const slope = dx / (w / strips)
+      const reflected = Math.pow(Math.max(0, 1 - Math.abs(slope - .53)), 5) * settings.reflection * arc
+      ctx.fillStyle = 'rgba(255,252,238,' + reflected + ')'
+      ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
+      ctx.fillStyle = 'rgba(14,14,27,' + clamp((1 - Math.abs(slope)) * .24 * settings.shadow * arc) + ')'
+      ctx.fillRect(0, -bleed, stripWidth, h + bleed * 2)
+      ctx.restore()
+    }
+    ctx.restore()
   }
 
   return { paint, prefetch, preload }

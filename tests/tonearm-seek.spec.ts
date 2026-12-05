@@ -104,10 +104,10 @@ test('seeks both ways through the playable grooves and restores transport state'
     if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     else await page.mouse.up()
     await expect(arm).not.toHaveAttribute('data-dragging')
-    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : fraction === 1 ? 'stopped' : 'playing')
+    await expect(music).toHaveAttribute('data-mode', fraction === null ? 'parked' : fraction === 1 ? 'completed' : 'playing')
     if (fraction !== null) {
       expect(Math.abs(Number(await progress.inputValue()) - duration * fraction)).toBeLessThan(5)
-      await expect(stop).toHaveText(fraction === 1 ? 'START' : 'STOP')
+      await expect(stop).toHaveText('STOP')
       await expect(led).toHaveAttribute('data-lit', String(fraction !== 1))
     }
     if (fraction === null) {
@@ -118,18 +118,20 @@ test('seeks both ways through the playable grooves and restores transport state'
   }
 
   for (const fraction of [0, .25, .5, .75, 1]) await drag(fraction)
-  await expect(music).toHaveAttribute('data-mode', 'stopped')
-  await expect.poll(rotation).toBeCloseTo(rest, 3)
+  await expect(music).toHaveAttribute('data-mode', 'completed')
+  await expect.poll(rotation).toBeCloseTo(radians(1), 3)
   await drag(.5)
   await clickArm()
   await expect(music).toHaveAttribute('data-mode', 'paused')
-  await expect.poll(rotation).toBeCloseTo(rest, 3)
+  const pausedRotation = await rotation()
+  await expectSpinning()
+  expect(await rotation()).toBe(pausedRotation)
   await drag(.25)
   const resumedAt = Number(await progress.inputValue())
   await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(resumedAt + .2)
   const reflectionBox = await sheen.boundingBox()
   await drag(null, true)
-  await expect(stop).toHaveText('START')
+  await expect(stop).toHaveText('STOP')
   await expect(led).toHaveAttribute('data-lit', 'false')
   await expectSpinning()
   expect(await sheen.boundingBox()).toEqual(reflectionBox)

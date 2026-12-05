@@ -88,16 +88,18 @@ img.layer,.platter-markings{pointer-events:none}
 .knob input{position:absolute;z-index:2;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
 .knob:focus-within{outline:2px solid #2455ff;border-radius:50%}
 .music :is(button,input[type=range],input[type=checkbox]),.tonearm *{-webkit-tap-highlight-color:transparent}
-.music button,.tonearm *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.music button img{-webkit-user-drag:none}
+.music{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.music img{-webkit-user-drag:none}
+.arm-layer{position:absolute;inset:0;pointer-events:none}
+@media(max-width:740px){.arm-layer{overflow:clip}}
 .tonearm{--arm-lift:0px;z-index:5;transform-origin:80.2% 16.4%;pointer-events:none;-webkit-appearance:none;appearance:none}
 .tonearm:active{background:transparent}
 .arm-art{position:absolute;left:39.4%;top:-3.18%;width:21.15%;height:106.36%;transform:rotate(28deg);pointer-events:auto;cursor:grab;touch-action:none;filter:drop-shadow(0 var(--arm-lift) var(--arm-lift) #231a1455)}
 .deck:has(.tonearm[data-dragging=true]),.tonearm[data-dragging=true] .arm-art{cursor:grabbing}
 .tonearm[data-dragging=true] .arm-art{--arm-lift:3px}
-.arm-art::after{content:"";position:absolute;inset:0;left:50%;translate:-50% 0;width:max(100%,44px)}
+.arm-art::after{content:"";position:absolute;inset:4% auto 4% 50%;translate:-50% 0;width:max(100%,44px)}
 .tonearm:disabled .arm-art{pointer-events:none}
-.tonearm img{position:absolute;inset:0 0 auto -22.8%;width:122.8%;height:102.06%;display:block;filter:sepia(0) saturate(1) brightness(1);transition:filter .18s ease}
+.tonearm img{position:absolute;inset:0 0 auto -22.8%;width:122.8%;height:102.06%;display:block;pointer-events:none;filter:sepia(0) saturate(1) brightness(1);transition:filter .18s ease}
 .tonearm:where([data-gold=true]) img{filter:sepia(.46) saturate(1.55) brightness(1.04)}
 .tonearm[data-hint=true]:not([data-held]){animation:arm-hint 4s ease-in-out infinite}
 /* Individual rotate shares the pivot but leaves the GSAP transform and seek geometry untouched. */

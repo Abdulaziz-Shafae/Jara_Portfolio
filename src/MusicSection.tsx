@@ -10,7 +10,7 @@ import { VinylEffectsSettings } from './VinylEffectsSettings'
 
 const config = { rpm: 100 / 3, returnTime: 0.52, loadTime: 0.57, ease: 'power2.inOut' }
 const firstTrack = 2
-type Mode = 'idle' | 'playing' | 'paused' | 'parked' | 'stopped' | 'switching' | 'ejected'
+type Mode = 'idle' | 'playing' | 'paused' | 'completed' | 'parked' | 'stopped' | 'switching' | 'ejected'
 type Point = { x: number; y: number; width: number }
 type Flight = { track: number; from: number; to: number; progress: number }
 const deckPosition = -1
@@ -76,9 +76,10 @@ export function MusicSection() {
   const discs = useRef<(HTMLDivElement | null)[]>([])
   const controller = useRef<{ toggle: (fromArm?: boolean) => void; startStop: () => void; select: (index: number | null) => void;
     step: (delta: number) => void; seek: (time: number) => void; setVolume: (volume: number) => void;
-    startArmSeek: () => boolean; moveArmSeek: (rotation: number, progress: number | null) => void; endArmSeek: () => void }>(null)
+    startArmSeek: () => boolean; moveArmSeek: (rotation: number, progress: number | null) => void; endArmSeek: (cancelled: boolean) => void }>(null)
   const [track, setTrack] = useState<number | null>(firstTrack)
   const [mode, setMode] = useState<Mode>('idle')
+  const [motorRunning, setMotorRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [armUsed, setArmUsed] = useState(false)
   const [volume, setVolume] = useState(0.8)
@@ -114,7 +115,6 @@ export function MusicSection() {
     let motorTween: gsap.core.Tween | undefined
     const seekMotion = { offset: 0 }
     let seekTween: gsap.core.Tween | undefined
-    let runout: gsap.core.Tween | undefined
     let playbackRequest = 0
     let wantsPlayback = false
     let playbackReady = false
@@ -173,6 +173,7 @@ export function MusicSection() {
     function setMotor(speed: number, seconds: number) {
       if (speed === motorTarget) return
       motorTarget = speed
+      setMotorRunning(speed > 0)
       motorTween?.kill()
       motorTween = gsap.to(motor, { speed, duration: motion.matches ? 0 : seconds, ease: 'power2.out' })
     }
@@ -185,12 +186,14 @@ export function MusicSection() {
     function finish() {
       locked = false
       setBusy(false)
-      if (playbackReady) changeMode('playing')
+      if (playbackReady) {
+        if (player.ended) completeTrack()
+        else changeMode('playing')
+      }
     }
 
     function begin() {
       locked = true
-      runout?.kill()
       seekTween?.kill()
       seekMotion.offset = 0
       setBusy(true)
@@ -216,13 +219,13 @@ export function MusicSection() {
       if (!parked) sequence.call(() => setContact(true), [], at + 0.4 * time)
     }
 
-    function parkAtEnd() {
-      const sequence = begin()
+    function completeTrack() {
       pausePlayback()
-      changeMode('stopped')
-      setMotor(0, 0.55)
-      moveArm(sequence, restAngle, 0)
-      sequence.call(finish)
+      seekTween?.kill()
+      seekMotion.offset = 0
+      rotateArm(grooveAngle(player.duration, player.duration))
+      setCurrentTime(player.duration)
+      changeMode('completed')
     }
 
     function pausePlayback() {
@@ -230,6 +233,7 @@ export function MusicSection() {
       playbackReady = false
       playbackRequest++
       player.pause()
+      effects.setGroove(false)
     }
 
     function playbackFailed() {
@@ -254,6 +258,7 @@ export function MusicSection() {
         await player.play()
         if (!disposed && request === playbackRequest) {
           playbackReady = true
+          effects.setGroove(armOnRecord)
           if (!locked) changeMode('playing')
           setStatus('')
         }
@@ -262,14 +267,14 @@ export function MusicSection() {
       }
     }
 
-    function halt(stop: boolean) {
+    function stopMotor() {
       if (selected === null || locked || armSeek) return
       const sequence = begin()
       pausePlayback()
-      if (stop) player.seek(0)
+      player.seek(0)
       setCurrentTime(player.time)
       setMotor(0, 0.55)
-      changeMode(stop ? 'stopped' : 'paused')
+      changeMode('stopped')
       moveArm(sequence, restAngle, 0)
       sequence.call(finish)
     }
@@ -279,13 +284,25 @@ export function MusicSection() {
       effects.unlock()
       if (fromArm) setArmUsed(true)
       if (wantsPlayback || state === 'playing') {
-        halt(false)
+        pausePlayback()
+        seekTween?.kill()
+        seekMotion.offset = 0
+        setCurrentTime(player.time)
+        changeMode('paused')
+        return
+      }
+      setMotor(config.rpm, 0.44)
+      const restart = player.duration > 0 && player.time >= player.duration
+      if (armOnRecord && !restart) {
+        if (!motion.matches) {
+          seekMotion.offset = Number(gsap.getProperty(armElement, 'rotation')) - grooveAngle(player.time, player.duration)
+          seekTween = gsap.to(seekMotion, { offset: 0, duration: 0.3, ease: 'power2.out' })
+        }
+        void startPlayback()
         return
       }
       const sequence = begin()
-      setMotor(config.rpm, 0.44)
-      const position = player.time >= player.duration ? 0 : player.time
-      moveArm(sequence, grooveAngle(position, player.duration), 0)
+      moveArm(sequence, grooveAngle(restart ? 0 : player.time, player.duration), 0)
       sequence.call(finish)
       void startPlayback()
     }
@@ -354,7 +371,7 @@ export function MusicSection() {
         if (selected === null || locked || armSeek) return
         effects.unlock()
         effects.hit('buttonClick')
-        if (wantsPlayback || state === 'playing') halt(true)
+        if (motorTarget > 0) stopMotor()
         else toggle()
       },
       step: delta => select((lastSelected + delta + tracks.length) % tracks.length),
@@ -363,10 +380,10 @@ export function MusicSection() {
         const wasEnded = player.ended
         player.seek(time)
         setCurrentTime(player.time)
-        runout?.kill()
         if (wasEnded && wantsPlayback && time < player.duration) void startPlayback()
         if (state !== 'playing') {
           if (armOnRecord) rotateArm(grooveAngle(player.time, player.duration))
+          if (state === 'completed' && player.time < player.duration) changeMode('paused')
           return
         }
         seekTween?.kill()
@@ -390,7 +407,6 @@ export function MusicSection() {
         setCurrentTime(armSeek.time)
         seekTween?.kill()
         seekMotion.offset = 0
-        runout?.kill()
         setStatus('')
         setArmUsed(true)
         changeMode('paused')
@@ -414,7 +430,7 @@ export function MusicSection() {
         setDuration(player.duration)
         setCurrentTime(armSeek.time)
       },
-      endArmSeek: () => {
+      endArmSeek: cancelled => {
         if (!armSeek) return
         const { time, onGroove } = armSeek
         armSeek = null
@@ -429,8 +445,12 @@ export function MusicSection() {
           sequence.call(finish)
           return
         }
+        if (cancelled) {
+          effects.setGroove(false)
+          return
+        }
         if (time >= player.duration) {
-          parkAtEnd()
+          completeTrack()
           return
         }
         setMotor(config.rpm, 0.44)
@@ -463,11 +483,7 @@ export function MusicSection() {
       } else if (event.type === 'error' && state !== 'switching') {
         playbackFailed()
       }
-      if (event.type === 'ended' && wantsPlayback) {
-        runout = gsap.delayedCall(0.65, () => {
-          if (!locked && !armSeek && player.ended) parkAtEnd()
-        })
-      }
+      if (event.type === 'ended' && wantsPlayback && !locked && !armSeek) completeTrack()
     })
     player.load(tracks[firstTrack])
     const silenceEffects = () => effects.silence()
@@ -486,7 +502,6 @@ export function MusicSection() {
       seekTween?.kill()
       gsap.killTweensOf(armElement)
       gsap.ticker.remove(spin)
-      runout?.kill()
       resize.disconnect()
       visibility.disconnect()
     }
@@ -496,7 +511,8 @@ export function MusicSection() {
   const updateVolume = (value: number) => controller.current?.setVolume(value)
   return <main>
     <BackToLab />
-    <section className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title">
+    <section className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title"
+      onDragStart={event => { if (event.target instanceof HTMLImageElement) event.preventDefault() }}>
       <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr />
         <VinylEffectsSettings settings={effectSettings} onChange={settings => {
           settingsRef.current = settings
@@ -512,10 +528,10 @@ export function MusicSection() {
       </header>
       <div className="stage" ref={stage}>
         <div className="left-column">
-          <Turntable platter={platter} arm={arm} playing={playing} gold={!armUsed}
-            showHint={!armUsed && visible && !playing && !busy && track !== null} busy={busy} detached={track === null}
+          <Turntable platter={platter} arm={arm} playing={playing} motorRunning={motorRunning} gold={!armUsed}
+            showHint={!armUsed && visible && mode === 'idle' && !busy && track !== null} busy={busy} detached={track === null}
             onSeekStart={() => controller.current?.startArmSeek() ?? false}
-            onSeekMove={(rotation, progress) => controller.current?.moveArmSeek(rotation, progress)} onSeekEnd={() => controller.current?.endArmSeek()}
+            onSeekMove={(rotation, progress) => controller.current?.moveArmSeek(rotation, progress)} onSeekEnd={cancelled => controller.current?.endArmSeek(cancelled)}
             volume={volume} setVolume={updateVolume} onToggle={() => controller.current?.toggle(true)} onStartStop={() => controller.current?.startStop()} />
           <Controls track={track === null ? null : tracks[track]} currentTime={currentTime} duration={duration}
             volume={volume} playing={playing} busy={busy} status={status}

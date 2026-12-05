@@ -23,6 +23,9 @@ test('tonearm tap, hold and drag keep their feedback without browser highlightin
     if (browserName === 'chromium' || highlight) expect(highlight).toBe('rgba(0, 0, 0, 0)')
   }
   await expect(grip).toHaveCSS('user-select', 'none')
+  for (const target of [player.locator('h1'), player.locator('.title p'), deck, player.locator('.panel'), player.locator('.crate')]) {
+    await expect(target).toHaveCSS('user-select', 'none')
+  }
   await expect(image).toHaveAttribute('draggable', 'false')
   const callout = await grip.evaluate(element => getComputedStyle(element).getPropertyValue('-webkit-touch-callout').trim())
   if (callout) expect(callout).toBe('none')
@@ -70,14 +73,47 @@ test('tonearm tap, hold and drag keep their feedback without browser highlightin
   await expect(player).toHaveAttribute('data-mode', 'playing')
   await expect(page.locator('body')).not.toHaveAttribute('data-native-drag')
 
+  if (cdp) {
+    for (const mode of ['paused', 'playing']) {
+      const point = await gripCenter()
+      await page.touchscreen.tap(point.x, point.y)
+      await expect(player).toHaveAttribute('data-mode', mode)
+    }
+    const point = await gripCenter()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + 14, y: point.y + 6 }] })
+    await expect(arm).toHaveAttribute('data-dragging', 'true')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(arm).not.toHaveAttribute('data-held')
+    await expect(arm).not.toHaveAttribute('data-dragging')
+    await expect(player).toHaveAttribute('data-mode', 'paused')
+    const resumed = await gripCenter()
+    await page.touchscreen.tap(resumed.x, resumed.y)
+    await expect(player).toHaveAttribute('data-mode', 'playing')
+  }
+
   await deck.getByRole('slider', { name: 'Volume knob' }).focus()
   await page.keyboard.press('Tab')
   await expect(arm).toBeFocused()
   await expect(grip).toHaveCSS('outline-style', 'solid')
 
   if (hasTouch) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
+    const leaks = await deck.evaluate(frame => {
+      const r = frame.getBoundingClientRect()
+      return [r.top - 2, r.bottom + 2].some(y =>
+        [r.left + 8, r.left + r.width * .65, r.left + r.width * .89].some(x =>
+          document.elementFromPoint(x, y)?.closest('.tonearm')))
+    })
+    expect(leaks).toBe(false)
+    await page.screenshot({ path: test.info().outputPath('mobile-interaction.png'), fullPage: true })
     await page.evaluate(() => window.scrollTo(0, 0))
     if (cdp) {
+      const title = (await player.locator('h1').boundingBox())!
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: title.x + 30, y: title.y + title.height / 2 }] })
+      await page.waitForTimeout(650)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(true)
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 28, y: 410 }] })
       for (const y of [380, 340, 290, 240, 190]) {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 28, y }] })

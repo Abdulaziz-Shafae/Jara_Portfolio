@@ -61,6 +61,7 @@ interface Props {
   platter: RefObject<HTMLDivElement | null>
   arm: RefObject<HTMLButtonElement | null>
   playing: boolean
+  motorRunning: boolean
   showHint: boolean
   gold: boolean
   busy: boolean
@@ -71,16 +72,16 @@ interface Props {
   onStartStop: () => void
   onSeekStart: () => boolean
   onSeekMove: (rotation: number, progress: number | null) => void
-  onSeekEnd: () => void
+  onSeekEnd: (cancelled: boolean) => void
 }
 
-export function Turntable({ platter, arm, playing, showHint, gold, busy, detached, volume, setVolume, onToggle, onStartStop,
+export function Turntable({ platter, arm, playing, motorRunning, showHint, gold, busy, detached, volume, setVolume, onToggle, onStartStop,
   onSeekStart, onSeekMove, onSeekEnd }: Props) {
   const gesture = useRef<{ id: number; x: number; y: number; bearing: number; rotation: number; dragging: boolean }>(null)
   const suppressClick = useRef(false)
 
   function bearing(event: PointerEvent<HTMLButtonElement>) {
-    const deck = event.currentTarget.parentElement!.getBoundingClientRect()
+    const deck = event.currentTarget.closest('.deck')!.getBoundingClientRect()
     return Math.atan2((event.clientY - deck.top) * 451 / deck.height - pivot.y,
       (event.clientX - deck.left) * 664 / deck.width - pivot.x)
   }
@@ -118,9 +119,12 @@ export function Turntable({ platter, arm, playing, showHint, gold, busy, detache
     if (!active || active.id !== event.pointerId) return
     gesture.current = null
     delete event.currentTarget.dataset.held
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    const cancelled = event.type !== 'pointerup'
+    suppressClick.current ||= cancelled
     if (active.dragging) {
       delete event.currentTarget.dataset.dragging
-      onSeekEnd()
+      onSeekEnd(cancelled)
     }
   }
 
@@ -157,13 +161,15 @@ export function Turntable({ platter, arm, playing, showHint, gold, busy, detache
       <input aria-label="Volume knob" type="range" min="0" max="100" value={Math.round(volume * 100)}
         onChange={event => setVolume(Number(event.currentTarget.value) / 100)} />
     </div>
-    <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint} data-gold={gold}
-      onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
-      onClick={event => { if (event.detail === 0 || !suppressClick.current) onToggle() }}
-      aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>
-      <span className="arm-art"><img src={asset('cc1c5.svg')} alt="" draggable={false} /></span>
-      <span className="arm-tooltip" aria-hidden="true">{playing ? 'CLICK TO PAUSE · DRAG TO SEEK' : 'CLICK TO PLAY · DRAG TO SEEK'}</span>
-    </button>
-    <button className="stop layer" style={box(551, 276, 54, 31)} data-playing={playing} onClick={onStartStop} disabled={busy || detached}>{playing ? 'STOP' : 'START'}</button>
+    <div className="arm-layer">
+      <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint} data-gold={gold}
+        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+        onClick={event => { if (event.detail === 0 || !suppressClick.current) onToggle() }}
+        aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>
+        <span className="arm-art"><img src={asset('cc1c5.svg')} alt="" draggable={false} /></span>
+        <span className="arm-tooltip" aria-hidden="true">{playing ? 'CLICK TO PAUSE · DRAG TO SEEK' : 'CLICK TO PLAY · DRAG TO SEEK'}</span>
+      </button>
+    </div>
+    <button className="stop layer" style={box(551, 276, 54, 31)} data-playing={motorRunning} onClick={onStartStop} disabled={busy || detached}>{motorRunning ? 'STOP' : 'START'}</button>
   </div>
 }

@@ -93,9 +93,14 @@ test('synchronizes contact, record transfer and touch or mouse scratching with i
   const gear = page.getByRole('button', { name: 'Sound effects settings' })
   await expect.poll(() => progress.evaluate((element: HTMLInputElement) => Number(element.max))).toBeGreaterThan(1)
 
+  await expect(stop).toHaveText('STOP')
+  await stop.click()
+  await expect(stop).toHaveText('START')
+  await expect(stop).toBeEnabled()
+  const idleCues = (await read()).cues.length
   await stop.click()
   await expect(music).toHaveAttribute('data-mode', 'playing')
-  const start = (await read()).cues
+  const start = (await read()).cues.slice(idleCues)
   expect(start).toHaveLength(3)
   expect(start[0]).toMatchObject({ resting: true, loop: false })
   expect(start[1]).toMatchObject({ resting: false, loop: false })
@@ -103,7 +108,7 @@ test('synchronizes contact, record transfer and touch or mouse scratching with i
   expect(start[2]).toMatchObject({ seconds: 7, loop: true })
   await progress.press('Home')
   await page.waitForTimeout(350)
-  expect((await read()).cues).toHaveLength(3)
+  expect((await read()).cues).toHaveLength(idleCues + 3)
 
   const arm = page.locator('.tonearm')
   const deck = page.locator('.deck')

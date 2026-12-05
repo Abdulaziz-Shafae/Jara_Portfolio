@@ -151,7 +151,7 @@ export function Turntable({ platter, arm, playing, showHint, gold, busy, detache
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
       onClick={event => { if (event.detail === 0 || !suppressClick.current) onToggle() }}
       aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>
-      <span className="arm-art"><img src={asset('cc1c5.svg')} alt="" /></span>
+      <span className="arm-art"><img src={asset('cc1c5.svg')} alt="" draggable={false} /></span>
       <span className="arm-tooltip" aria-hidden="true">{playing ? 'CLICK TO PAUSE · DRAG TO SEEK' : 'CLICK TO PLAY · DRAG TO SEEK'}</span>
     </button>
     <button className="stop layer" style={box(551, 276, 54, 31)} data-playing={playing} onClick={onStartStop} disabled={busy || detached}>{playing ? 'STOP' : 'START'}</button>

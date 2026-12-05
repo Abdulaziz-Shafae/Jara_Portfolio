@@ -234,13 +234,14 @@ test('synchronizes the deck indicators with playback', async ({ page }) => {
   const expectIndicators = async (playing: boolean) => {
     await expect(transport).toHaveText(playing ? 'STOP' : 'START')
     await expect(transport).toHaveCSS('background-color', playing ? 'rgb(229, 35, 54)' : 'rgb(36, 161, 72)')
-    await expect(lens).toHaveCSS('fill', playing ? 'rgb(255, 41, 66)' : 'rgb(110, 24, 35)')
-    await expect(lens).toHaveCSS('stroke', 'rgb(255, 255, 255)')
+    await expect(lens).toHaveCSS('fill', playing ? 'rgb(255, 41, 66)' : 'rgb(101, 19, 35)')
+    await expect(led).toHaveCSS('background-image', /^conic-gradient/)
     await expect.poll(glow).toBe(playing ? '1' : '0')
   }
 
   await expectIndicators(false)
-  await expect(transport).toHaveCSS('transition-duration', '0.25s')
+  await expect(transport).toHaveCSS('transition-property', 'background-color, translate, box-shadow')
+  await expect(transport).toHaveCSS('transition-duration', '0.25s, 0.12s, 0.12s')
   await expect(lens).toHaveCSS('transition-duration', '0.25s')
   await transport.click()
   await expectIndicators(true)

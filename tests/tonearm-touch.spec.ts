@@ -60,7 +60,7 @@ test('tonearm tap, hold and drag keep their feedback without browser highlightin
   if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] })
   else await page.mouse.move(to.x, to.y, { steps: 5 })
   await expect(arm).toHaveAttribute('data-dragging', 'true')
-  await expect(image).toHaveCSS('filter', /sepia\(0\.9\)/)
+  await expect(image).toHaveCSS('filter', /sepia\(0\.18\)/)
   await expect(player).toHaveAttribute('data-mode', 'paused')
   expect(Number(await progress.inputValue())).toBeGreaterThan(5)
   if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })

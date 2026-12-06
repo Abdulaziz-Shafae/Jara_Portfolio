@@ -15,6 +15,8 @@ if (route === '/poc/press-magazine') {
   void import('./press/PressMagazine').then(({ PressMagazine }) => root.render(<PressMagazine />))
 } else if (/^\/poc\/global-vinyl-player(?:\/(?:music|fashion|press))?$/.test(route)) {
   void import('./GlobalVinylPage').then(({ GlobalVinylPage }) => root.render(<GlobalVinylPage />))
+} else if (/^\/poc\/global-dj-vinyl-player(?:\/(?:music|fashion|press))?$/.test(route)) {
+  void import('./GlobalDjVinylPage').then(({ GlobalDjVinylPage }) => root.render(<GlobalDjVinylPage />))
 } else if (/^\/poc\/dj-vinyl-player(?:\/(?:fashion|press))?$/.test(route)) {
   void import('./DjVinylPage').then(({ DjVinylPage }) => root.render(<DjVinylPage />))
 } else root.render(

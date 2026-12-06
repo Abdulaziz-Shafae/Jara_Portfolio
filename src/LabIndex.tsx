@@ -32,6 +32,11 @@ const experiments = [
     description: 'Play a record on the turntable and take it with you as you explore the demo.',
   },
   {
+    slug: 'global-dj-vinyl-player',
+    title: 'Global DJ Vinyl Player',
+    description: 'Take the DJ deck and its playback across the music, fashion, and press pages.',
+  },
+  {
     slug: 'dj-vinyl-player',
     title: 'DJ Vinyl Player',
     description: 'Scratch, seek, and perform on a single-deck vinyl controller.',
@@ -63,10 +68,10 @@ export function LabIndex() {
                 aria-describedby={slug + '-description'}
               >
                 <div className="lab-preview">
-                  <img src={'/lab/' + (slug === 'dj-vinyl-player' ? 'vinyl-player' : slug) + '.webp'} alt="" width="1120" height="630" decoding="async" />
+                  <img src={'/lab/' + (slug === 'dj-vinyl-player' ? 'vinyl-player' : slug === 'global-dj-vinyl-player' ? 'global-vinyl-player' : slug) + '.webp'} alt="" width="1120" height="630" decoding="async" />
                 </div>
                 <div className="lab-card-body">
-                  <p className="lab-meta lab-number">POC {String(index + 1).padStart(2, '0')}</p>
+                  <p className="lab-meta lab-number">POC {slug === 'global-dj-vinyl-player' ? '06.1' : slug === 'dj-vinyl-player' ? '07' : String(index + 1).padStart(2, '0')}</p>
                   <h2 id={slug + '-title'}>{title}</h2>
                   <p className="lab-description" id={slug + '-description'}>{description}</p>
                   <span className="lab-arrow" aria-hidden="true">↗</span>

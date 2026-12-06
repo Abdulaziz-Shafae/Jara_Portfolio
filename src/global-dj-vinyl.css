@@ -1,0 +1,38 @@
+.global-dj-music.dj-page[data-section=deck] {
+  padding: 0;
+  background: transparent;
+  min-height: 0;
+}
+.global-dj-music .dj-shell { max-height: none; }
+.global-dj-music .dj-vinyl-dock { position: static; }
+.global-dj-music .dj-vinyl-dock .global-player-dock { pointer-events: auto; }
+.global-dj-music .dj-vinyl-dock .global-player-dock[data-presentation=inline] .panel { visibility: hidden; }
+.global-dj-music .dj-vinyl-dock .global-player-dock[data-presentation=expanded] .panel {
+  bottom: var(--floating-bottom);
+  width: min(420px, calc(100vw - 32px));
+}
+.global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-shell::before {
+  content: '';
+  display: block;
+  aspect-ratio: 1.5;
+}
+.global-dj-music .global-player-dock[data-presentation=expanded] { min-height: 0; }
+.global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-deck {
+  position: fixed;
+  z-index: 31;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 300px);
+  width: min(420px, calc(100vw - 32px));
+  background: #141414;
+  box-shadow: 0 12px 40px #000b;
+  border-radius: 12px;
+  animation: global-panel-reveal 350ms ease-out both;
+}
+@media (max-width: 700px) {
+  .global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-shell::before { aspect-ratio: 390 / 880; }
+  .global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-deck {
+    width: min(390px, calc(100vw - 28px), calc((100dvh - 230px) * .443));
+    right: 14px;
+    bottom: 210px;
+  }
+}

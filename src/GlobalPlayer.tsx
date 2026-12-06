@@ -120,19 +120,23 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
       extra={<div className="global-options" inert={mini}>
         <label className="continuous-playback"><input type="checkbox" checked={continuous}
           onChange={event => onContinuous(event.currentTarget.checked)} /> Continuous Playback</label>
-        <ul id="global-vinyl-tracks" className="global-track-list" aria-label="Available tracks" hidden={!listOpen}>
-          {listeningOrder.map(index => {
-            const track = tracks[index]
-            const active = track === controls.track
-            return <li key={track.title}><button type="button" aria-current={active ? 'true' : undefined}
-              aria-label={'Play ' + displayTitle(track)} disabled={controls.busy} onClick={() => onSelect(index)}>
-              <span className="global-track-art"><img src={asset(track.artwork)} alt="" /></span>
-              <span>{displayTitle(track)}</span>
-              <span>{time(active && controls.duration ? controls.duration : trackDurations[index])}</span>
-              <span aria-hidden="true">{active && controls.playing ? '▮▮' : '▶'}</span>
-            </button></li>
-          })}
-        </ul>
+        <div className="global-track-disclosure" data-open={listOpen} inert={!listOpen} aria-hidden={!listOpen}>
+          <div className="global-track-clip">
+            <ul id="global-vinyl-tracks" className="global-track-list" aria-label="Available tracks">
+              {listeningOrder.map(index => {
+                const track = tracks[index]
+                const active = track === controls.track
+                return <li key={track.title}><button type="button" aria-current={active ? 'true' : undefined}
+                  aria-label={'Play ' + displayTitle(track)} disabled={controls.busy} onClick={() => onSelect(index)}>
+                  <span className="global-track-art"><img src={asset(track.artwork)} alt="" /></span>
+                  <span>{displayTitle(track)}</span>
+                  <span>{time(active && controls.duration ? controls.duration : trackDurations[index])}</span>
+                  <span aria-hidden="true">{active && controls.playing ? '▮▮' : '▶'}</span>
+                </button></li>
+              })}
+            </ul>
+          </div>
+        </div>
       </div>} />
   </div>
 }

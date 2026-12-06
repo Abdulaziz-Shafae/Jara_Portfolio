@@ -81,6 +81,14 @@ test('carries one playing record between the turntable and internal routes', asy
   const beforeRepeat = (await media()).time
   await tracks.getByRole('button', { name: 'Play LOWKEY' }).click()
   expect((await media()).time).toBeGreaterThanOrEqual(beforeRepeat)
+  const trackTitle = page.getByRole('button', { name: 'LOWKEY', exact: true })
+  await trackTitle.click()
+  await expect(tracks).toHaveCount(0)
+  await expect(pause).toBeVisible()
+  await expect(volume).toHaveValue('37')
+  await expect.poll(async () => (await media()).time).toBeGreaterThan(beforeRepeat + 0.2)
+  await trackTitle.click()
+  await expect(tracks.getByRole('button', { name: 'Play LOWKEY' })).toHaveAttribute('aria-current', 'true')
   await page.getByRole('button', { name: 'Minimize Now Playing' }).click()
   await mini.click()
   await page.keyboard.press('Escape')
@@ -130,4 +138,71 @@ test('carries one playing record between the turntable and internal routes', asy
   await page.evaluate(() => scrollTo(0, 0))
   await page.getByRole('link', { name: '← Back to Lab' }).click()
   await expect(page.getByRole('heading', { name: 'Interactive Lab.' })).toBeVisible()
+})
+
+test('track list reverses smoothly and restores the compact panel in both presentations', async ({ page }) => {
+  await page.goto('/poc/global-vinyl-player/music')
+  const dock = page.locator('.global-player-dock')
+  const panel = dock.locator('.panel')
+  const trackList = page.getByRole('list', { name: 'Available tracks' })
+  await dock.evaluate(element => element.scrollIntoView({ block: 'center' }))
+
+  for (const presentation of ['inline', 'expanded']) {
+    if (presentation === 'expanded') {
+      await page.locator('#press').evaluate(element => element.scrollIntoView())
+      await page.getByRole('button', { name: 'Open Now Playing' }).click()
+    }
+    await expect(dock).toHaveAttribute('data-presentation', presentation)
+    const measurements = await panel.evaluate(async element => {
+      const toggle = element.querySelector<HTMLButtonElement>('.track-list-trigger')!
+      const disclosure = element.querySelector<HTMLElement>('.global-track-disclosure')!
+      const bounds = () => {
+        const { height, bottom, right } = element.getBoundingClientRect()
+        return { height, bottom, right }
+      }
+      const sampleDuringTransition = (toggleAfterMs: number) => new Promise<ReturnType<typeof bounds>>(resolve => {
+        const start = performance.now()
+        function sample(now: number) {
+          if (now - start >= toggleAfterMs) resolve(bounds())
+          else requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      })
+      const settle = async () => {
+        await new Promise(requestAnimationFrame)
+        disclosure.getBoundingClientRect()
+        await Promise.all(disclosure.getAnimations({ subtree: true }).map(animation => animation.finished))
+        return bounds()
+      }
+      const compact = bounds()
+      toggle.click()
+      const opening = await sampleDuringTransition(110)
+      toggle.click()
+      const atReverse = bounds()
+      const afterReverse = await sampleDuringTransition(70)
+      toggle.click()
+      const open = await settle()
+      toggle.click()
+      const closing = await sampleDuringTransition(130)
+      const closed = await settle()
+      return { compact, opening, atReverse, afterReverse, open, closing, closed }
+    })
+    const { compact, opening, atReverse, afterReverse, open, closing, closed } = measurements
+    expect(open.height).toBeGreaterThan(compact.height + 100)
+    expect(opening.height).toBeGreaterThan(compact.height)
+    expect(opening.height).toBeLessThan(open.height)
+    expect(atReverse.height).toBeCloseTo(opening.height, 0)
+    expect(afterReverse.height).toBeLessThan(atReverse.height)
+    expect(closing.height).toBeLessThan(open.height)
+    expect(closing.height).toBeGreaterThan(compact.height)
+    expect(closed.height).toBeCloseTo(compact.height, 1)
+    if (presentation === 'expanded') {
+      for (const rect of Object.values(measurements)) {
+        expect(rect.bottom).toBeCloseTo(compact.bottom, 1)
+        expect(rect.right).toBeCloseTo(compact.right, 1)
+      }
+    }
+    await expect(trackList).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  }
 })

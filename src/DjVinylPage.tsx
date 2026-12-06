@@ -38,7 +38,7 @@ export function DjVinylPage() {
   const [picker, setPicker] = useState(false)
   const [tempo, setTempo] = useState(player.playbackRate)
   const [status, setStatus] = useState('')
-  const [scratchReady, setScratchReady] = useState(false)
+  const [scratchSource, setScratchSource] = useState('')
   const [section, setSection] = useState(currentSection)
   const [pads, setPads] = useState<string[]>(defaultPads)
   const sampleFiles = useRef<(File | null)[]>([null, null, null, null])
@@ -52,6 +52,7 @@ export function DjVinylPage() {
   const speed = useRef(0)
   const lastFrame = useRef(0)
   const current = tracks[index]
+  const scratchReady = scratchSource === current.audio
 
   useEffect(() => {
     document.title = 'JARA — DJ Vinyl Player'
@@ -79,8 +80,8 @@ export function DjVinylPage() {
 
   useEffect(() => {
     let cancelled = false
-    setScratchReady(false)
-    void scratch.prepare(current.audio).then(() => { if (!cancelled) { setScratchReady(scratch.ready); setStatus('') } })
+    setScratchSource('')
+    void scratch.prepare(current.audio).then(() => { if (!cancelled && scratch.ready) { setScratchSource(current.audio); setStatus('') } })
       .catch(() => { if (!cancelled) setStatus('Scratch audio could not be loaded or decoded for this track.') })
     return () => { cancelled = true }
   }, [current.audio])
@@ -116,13 +117,17 @@ export function DjVinylPage() {
     const point = polar(event)
     if (point.radius < .31 || point.radius > 1) return
     const zone = point.radius >= .85 ? 'seek' : 'scratch'
+    if (zone === 'scratch' && (!scratchReady || !scratch.ready)) {
+      if (!status) setStatus('Preparing scratch audio for this track…')
+      return
+    }
     releaseId.current++
     event.currentTarget.setPointerCapture(event.pointerId)
     event.currentTarget.dataset.jogMode = zone
     drag.current = { id: event.pointerId, zone, angle: point.angle, x: point.x, y: point.y, time: player.time, at: performance.now(), lastSeek: 0, wasPlaying: !player.paused }
     if (zone === 'scratch') {
-      if (scratch.ready) { player.setScratchMuted(true); void scratch.start(player.time).catch(() => { player.setScratchMuted(false); setStatus('Scratch audio could not start.') }) }
-      else setStatus('Scratch audio is still loading or the source blocks CORS.')
+      player.setScratchMuted(true)
+      void scratch.start(player.time).catch(() => { player.setScratchMuted(false); setStatus('Scratch audio could not start.') })
     }
   }
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -141,7 +146,7 @@ export function DjVinylPage() {
     const secondsPerTurn = active.zone === 'scratch' ? 1.8 : Math.min(30, Math.max(12, player.duration / 6))
     const seconds = delta / (Math.PI * 2) * secondsPerTurn
     active.time = Math.max(0, Math.min(player.duration || Infinity, active.time + seconds))
-    if (active.zone === 'scratch' && scratch.ready) {
+    if (active.zone === 'scratch' && scratchReady && scratch.ready) {
       const velocity = seconds / Math.max(.008, (now - active.at) / 1000)
       scratch.move(active.time, velocity, player.volume)
     } else if (active.zone === 'seek' && now - active.lastSeek > 45) { player.seek(active.time); active.lastSeek = now }

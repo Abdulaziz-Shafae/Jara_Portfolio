@@ -81,3 +81,4 @@
 .dj-label-info strong,.dj-label-info span{position:relative;transform:rotate(-17deg);font-size:clamp(6px,2.1cqw,13px)}
 .dj-label-info span{letter-spacing:.06em}
 .dj-label-info{isolation:isolate}
+.dj-label-info{padding-block:15%}.dj-label-info strong{align-self:center}

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { CSSProperties, PointerEvent, RefObject } from 'react'
 import { asset } from './tracks'
+import { VolumeKnob } from './VolumeKnob'
 
 const layers = [
   ['ba1f4.svg', 53.46, 51.46, 331.08, 331.08],
@@ -157,11 +158,7 @@ export function Turntable({ platter, arm, playing, motorRunning, showHint, gold,
     </div>
     <span className="deck-label layer" style={box(578, 115, 27, 14)}>ON</span>
     <span className="deck-label layer" style={box(578, 233, 27, 14)}>VOL</span>
-    <div className="knob layer" style={box(556.1, 151.2, 69.72, 69.72)}>
-      <span style={{ transform: 'rotate(' + (-135 + volume * 270) + 'deg)' }} />
-      <input aria-label="Volume knob" type="range" min="0" max="100" value={Math.round(volume * 100)}
-        onChange={event => setVolume(Number(event.currentTarget.value) / 100)} />
-    </div>
+    <VolumeKnob style={box(556.1, 151.2, 69.72, 69.72)} volume={volume} onChange={setVolume} />
     <div className="arm-layer">
       <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint} data-gold={gold}
         onTouchStart={event => { if (event.nativeEvent.isTrusted && event.touches.length === 1 && !busy && !detached) onTouchGrip() }}

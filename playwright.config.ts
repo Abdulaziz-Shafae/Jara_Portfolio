@@ -19,7 +19,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['iPhone 13'], channel, defaultBrowserType: 'chromium', deviceScaleFactor: 1 } },
     ...(process.env.POC_WEBKIT ? [{
       name: 'mobile-webkit',
-      testMatch: '**/tonearm-touch.spec.ts',
+      testMatch: ['**/tonearm-touch.spec.ts', '**/global-vinyl.spec.ts'],
       use: { ...devices['iPhone 13'], browserName: 'webkit' as const },
     }] : []),
   ],

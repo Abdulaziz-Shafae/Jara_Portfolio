@@ -2,9 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { BackToLab } from './BackToLab'
 import { getPlayback } from './audio'
-import { Controls } from './Controls'
+import { Controls, type ControlsProps } from './Controls'
+import { GlobalPlayer } from './GlobalPlayer'
 import { grooveAngle, restAngle, Turntable } from './Turntable'
-import { asset, tracks } from './tracks'
+import { asset, displayTitle, listeningOrder, tracks } from './tracks'
 import { readEffects, saveEffects, TurntableEffects } from './turntableEffects'
 import { VinylEffectsSettings } from './VinylEffectsSettings'
 
@@ -67,7 +68,7 @@ function RecordFace({ index }: { index: number }) {
   </div>
 }
 
-export function MusicSection() {
+export function MusicSection({ global = false }: { global?: boolean }) {
   const section = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const platter = useRef<HTMLDivElement>(null)
@@ -83,6 +84,7 @@ export function MusicSection() {
   const [busy, setBusy] = useState(false)
   const [armUsed, setArmUsed] = useState(false)
   const [volume, setVolume] = useState(0.8)
+  const [continuous, setContinuous] = useState(() => global && getPlayback().continuous)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [visible, setVisible] = useState(false)
@@ -95,7 +97,7 @@ export function MusicSection() {
     const player = getPlayback()
     const effects = new TurntableEffects(settingsRef.current)
     sound.current = effects
-    player.setVolume(0.8)
+    setVolume(player.volume)
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const motor = { speed: 0 }
     let motorTarget = 0
@@ -385,7 +387,10 @@ export function MusicSection() {
         if (motorTarget > 0) stopMotor()
         else toggle()
       },
-      step: delta => select((lastSelected + delta + tracks.length) % tracks.length),
+      step: delta => {
+        const order = global ? listeningOrder : tracks.map((_, index) => index)
+        select(order[(order.indexOf(lastSelected) + delta + order.length) % order.length])
+      },
       seek: time => {
         if (locked || armSeek || selected === null) return
         const wasEnded = player.ended
@@ -406,7 +411,19 @@ export function MusicSection() {
           seekTween = gsap.to(seekMotion, { offset: 0, duration: 0.3, ease: 'power2.out' })
         }
       },
-      setVolume: value => { player.setVolume(value); setVolume(value) },
+      setVolume: value => {
+        const before = player.volume * 20
+        player.setVolume(value)
+        setVolume(player.volume)
+        const after = player.volume * 20
+        const crossedDetent = after > before
+          ? Math.floor(after + 1e-8) > Math.floor(before + 1e-8)
+          : Math.ceil(after - 1e-8) < Math.ceil(before - 1e-8)
+        if (crossedDetent) {
+          effects.unlock()
+          effects.hit('volumeKnob')
+        }
+      },
       touchGrip: () => {
         const appleTouch = /^(iPhone|iPad|iPod)$/.test(navigator.platform) ||
           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -490,6 +507,7 @@ export function MusicSection() {
     })
     visibility.observe(section.current!)
     const unsubscribe = player.subscribe(event => {
+      if (event.type === 'volumechange') setVolume(player.volume)
       if (state !== 'switching') {
         setDuration(player.duration)
         if (!armSeek) setCurrentTime(player.time)
@@ -500,7 +518,17 @@ export function MusicSection() {
       } else if (event.type === 'error' && state !== 'switching') {
         playbackFailed()
       }
-      if (event.type === 'ended' && wantsPlayback && !locked && !armSeek) completeTrack()
+      if (event.type === 'ended' && wantsPlayback && !locked && !armSeek) {
+        const next = listeningOrder[listeningOrder.indexOf(lastSelected) + 1]
+        if (global && player.continuous && next !== undefined) select(next)
+        else completeTrack()
+      }
+    })
+    const disconnectMediaSession = player.connectMediaSession({
+      play: () => { if (!wantsPlayback) toggle() },
+      pause: () => { if (wantsPlayback) toggle() },
+      step: step => controller.current?.step(step),
+      seek: time => controller.current?.seek(time),
     })
     player.load(tracks[firstTrack])
     const silenceEffects = () => effects.silence()
@@ -513,6 +541,7 @@ export function MusicSection() {
       sound.current = null
       controller.current = null
       unsubscribe()
+      disconnectMediaSession()
       player.load(null)
       timeline?.kill()
       motorTween?.kill()
@@ -522,13 +551,16 @@ export function MusicSection() {
       resize.disconnect()
       visibility.disconnect()
     }
-  }, [])
+  }, [global])
 
   const playing = mode === 'playing'
   const updateVolume = (value: number) => controller.current?.setVolume(value)
-  return <main>
-    <BackToLab />
-    <section className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title"
+  const controls: ControlsProps = {
+    track: track === null ? null : tracks[track], currentTime, duration, volume, playing, busy, status,
+    onToggle: () => controller.current?.toggle(), onStep: step => controller.current?.step(step),
+    onEject: () => controller.current?.select(null), onSeek: time => controller.current?.seek(time), setVolume: updateVolume,
+  }
+  const music = <section id={global ? 'music' : undefined} className="music" ref={section} data-mode={mode} data-visible={visible} aria-labelledby="music-title"
       onDragStart={event => { if (event.target instanceof HTMLImageElement) event.preventDefault() }}>
       <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr />
         <VinylEffectsSettings settings={effectSettings} onChange={settings => {
@@ -540,7 +572,7 @@ export function MusicSection() {
         }} onPreview={effect => void sound.current?.preview(effect)} />
       </div>
       <header className="title">
-        <h1 id="music-title">MUSIC</h1>
+        {global ? <h2 id="music-title" tabIndex={-1}>MUSIC</h2> : <h1 id="music-title">MUSIC</h1>}
         <p>Produced and creative-directed by Jara.</p>
       </header>
       <div className="stage" ref={stage}>
@@ -551,26 +583,32 @@ export function MusicSection() {
             onSeekStart={() => controller.current?.startArmSeek() ?? false}
             onSeekMove={(rotation, progress) => controller.current?.moveArmSeek(rotation, progress)} onSeekEnd={cancelled => controller.current?.endArmSeek(cancelled)}
             volume={volume} setVolume={updateVolume} onToggle={() => controller.current?.toggle(true)} onStartStop={() => controller.current?.startStop()} />
-          <Controls track={track === null ? null : tracks[track]} currentTime={currentTime} duration={duration}
-            volume={volume} playing={playing} busy={busy} status={status}
-            onToggle={() => controller.current?.toggle()} onStep={step => controller.current?.step(step)}
-            onEject={() => controller.current?.select(null)} onSeek={time => controller.current?.seek(time)} setVolume={updateVolume} />
+          {global ? <GlobalPlayer controls={controls} continuous={continuous} onContinuous={value => {
+            getPlayback().setContinuous(value)
+            setContinuous(value)
+          }} onSelect={index => {
+            if (index !== track) controller.current?.select(index)
+            else if (!playing && mode !== 'switching') controller.current?.toggle()
+          }} /> : <Controls {...controls} />}
         </div>
         <section className="crate" aria-label="Record collection">
           <h2>THE CRATE <span>· 06 RECORDS</span></h2>
           <div className="slots">
-            {tracks.map((item, index) => <button className="slot" key={item.title}
-              data-empty={track === index} disabled={busy || track === index}
-              aria-label={track === index ? item.title + ' on turntable' : 'Play ' + item.title}
-              onClick={() => controller.current?.select(index)}>
-              <span className="slot-circle" ref={element => { slots.current[index] = element }} />
-              <span className="slot-title" dir="auto">{item.title}</span>
-            </button>)}
+            {tracks.map((item, index) => {
+              const title = global ? displayTitle(item) : item.title
+              return <button className="slot" key={item.title}
+                data-empty={track === index} disabled={busy || track === index}
+                aria-label={track === index ? title + ' on turntable' : 'Play ' + title}
+                onClick={() => controller.current?.select(index)}>
+                <span className="slot-circle" ref={element => { slots.current[index] = element }} />
+                <span className="slot-title" dir="auto">{title}</span>
+              </button>
+            })}
           </div>
         </section>
         {tracks.map((item, index) => <div className="disc" key={item.title} data-track={item.title}
           ref={element => { discs.current[index] = element }} aria-hidden="true"><RecordFace index={index} /></div>)}
       </div>
     </section>
-  </main>
+  return global ? music : <main><BackToLab />{music}</main>
 }

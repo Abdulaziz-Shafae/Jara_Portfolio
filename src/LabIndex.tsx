@@ -26,6 +26,11 @@ const experiments = [
     title: 'Interactive Press Magazine',
     description: 'Realistic page curling, paper physics, and scroll-controlled magazine interaction.',
   },
+  {
+    slug: 'global-vinyl-player',
+    title: 'Global Vinyl Player',
+    description: 'Play a record on the turntable and take it with you as you explore the demo.',
+  },
 ]
 
 export function LabIndex() {

@@ -1,7 +1,10 @@
-import type { Track } from './tracks'
+import { asset, displayTitle, type Track } from './tracks'
 
 const mediaEvents = ['loadedmetadata', 'durationchange', 'timeupdate', 'seeking',
-  'seeked', 'waiting', 'playing', 'pause', 'ended', 'error'] as const
+  'seeked', 'waiting', 'canplay', 'playing', 'pause', 'ended', 'error', 'volumechange'] as const
+const continuousKey = 'jara.playback.continuous'
+// R2 permits credential-free media requests from these origins.
+const gainOrigins = new Set(['https://jara-portfolio.pages.dev', 'http://localhost:5173'])
 
 class Playback {
   private media = new Audio()
@@ -9,9 +12,20 @@ class Playback {
   private grooveSeek: { progress: number; applied: boolean; ready: Promise<void>; done: () => void } | null = null
   private transferMuted = false
   private primed = false
+  private level = 0.8
+  private nativeVolume: boolean
+  private context?: AudioContext
+  private gain?: GainNode
+  continuous = false
 
   constructor() {
     this.media.preload = 'metadata'
+    this.media.volume = this.level
+    this.nativeVolume = this.media.volume === this.level
+    if (!this.nativeVolume && typeof AudioContext !== 'undefined' && gainOrigins.has(location.origin)) {
+      this.media.crossOrigin = 'anonymous'
+    }
+    try { this.continuous = localStorage.getItem(continuousKey) === 'true' } catch {}
     this.media.addEventListener('loadedmetadata', () => this.applyGrooveSeek())
     this.media.addEventListener('seeked', () => {
       if (this.grooveSeek?.applied && !this.media.seeking) this.finishGrooveSeek()
@@ -25,6 +39,46 @@ class Playback {
   get time() { return this.grooveSeek ? this.grooveSeek.progress * this.duration : this.media.currentTime }
   get paused() { return this.media.paused }
   get ended() { return this.media.ended }
+  get volume() { return this.nativeVolume ? this.media.volume : this.level }
+
+  setContinuous(value: boolean) {
+    this.continuous = value
+    try { localStorage.setItem(continuousKey, String(value)) } catch {}
+  }
+
+  connectMediaSession(actions: { play: () => void; pause: () => void; step: (step: number) => void; seek: (time: number) => void }) {
+    const session = navigator.mediaSession
+    if (!session) return () => {}
+    const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler>> = {
+      play: actions.play,
+      pause: actions.pause,
+      previoustrack: () => actions.step(-1),
+      nexttrack: () => actions.step(1),
+      seekto: ({ seekTime }) => { if (seekTime !== undefined) actions.seek(seekTime) },
+      seekbackward: ({ seekOffset = 10 }) => actions.seek(this.time - seekOffset),
+      seekforward: ({ seekOffset = 10 }) => actions.seek(this.time + seekOffset),
+    }
+    const keys = Object.keys(handlers) as MediaSessionAction[]
+    for (const key of keys) {
+      try { session.setActionHandler(key, handlers[key]!) } catch {}
+    }
+    const update = () => {
+      session.playbackState = !this.track || this.ended ? 'none' : this.paused ? 'paused' : 'playing'
+      if (this.duration > 0) session.setPositionState?.({
+        duration: this.duration, position: Math.max(0, Math.min(this.time, this.duration)), playbackRate: 1,
+      })
+      else session.setPositionState?.()
+    }
+    const unsubscribe = this.subscribe(update)
+    return () => {
+      unsubscribe()
+      for (const key of keys) {
+        try { session.setActionHandler(key, null) } catch {}
+      }
+      session.playbackState = 'none'
+      session.setPositionState?.()
+    }
+  }
 
   subscribe(listener: (event: Event) => void) {
     mediaEvents.forEach(event => this.media.addEventListener(event, listener))
@@ -37,6 +91,11 @@ class Playback {
     this.transferMuted = false
     this.finishGrooveSeek()
     this.track = track
+    if (navigator.mediaSession && typeof MediaMetadata !== 'undefined') {
+      navigator.mediaSession.metadata = track ? new MediaMetadata({
+        title: displayTitle(track), artist: 'JARA', artwork: [{ src: new URL(asset(track.artwork), location.href).href }],
+      }) : null
+    }
     if (track) this.media.src = track.audio
     else this.media.removeAttribute('src')
     this.media.load()
@@ -49,6 +108,7 @@ class Playback {
       this.media.load()
     }
     if (!this.grooveSeek && this.duration > 0 && this.time >= this.duration) this.seek(0)
+    this.resumeGain()
     const playing = this.media.play()
     return Promise.all([playing, this.grooveSeek?.ready]).then(() => { this.primed = true })
   }
@@ -84,13 +144,31 @@ class Playback {
   }
 
   private syncMute() {
-    this.media.muted = this.transferMuted || this.grooveSeek !== null
+    this.media.muted = this.transferMuted || this.grooveSeek !== null || this.level === 0
+  }
+
+  private resumeGain() {
+    if (this.media.crossOrigin !== 'anonymous') return
+    try {
+      if (!this.context) {
+        const context = new AudioContext()
+        const gain = context.createGain()
+        gain.gain.value = this.level
+        context.createMediaElementSource(this.media).connect(gain).connect(context.destination)
+        this.context = context
+        this.gain = gain
+      }
+      if (this.context.state !== 'running') void this.context.resume().catch(() => {})
+    } catch {
+      // The native media element remains the playback source if gain setup is unavailable.
+    }
   }
 
   // iOS can grant media permission at touchstart even if a later drag release cannot.
   primeTouch() {
     if (this.primed || !this.media.paused || this.media.error) return
     this.primed = true
+    this.resumeGain()
     this.media.muted = true
     const attempt = this.media.play()
     this.media.pause()
@@ -112,7 +190,12 @@ class Playback {
     this.syncMute()
   }
 
-  setVolume(volume: number) { this.media.volume = volume }
+  setVolume(volume: number) {
+    this.level = Math.max(0, Math.min(1, volume))
+    if (this.nativeVolume) this.media.volume = this.level
+    if (this.gain && this.context) this.gain.gain.setTargetAtTime(this.level, this.context.currentTime, 0.015)
+    this.syncMute()
+  }
 }
 
 let player: Playback | undefined

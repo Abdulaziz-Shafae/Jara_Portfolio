@@ -6,6 +6,7 @@ export const effects = {
   buttonClick: { label: 'Button Click', volume: 50 },
   recordPlacement: { label: 'Record Placement', volume: 44 },
   recordRemoval: { label: 'Record Removal', volume: 42 },
+  volumeKnob: { label: 'Volume Knob', volume: 15 },
 } as const
 
 export type Effect = keyof typeof effects
@@ -42,6 +43,10 @@ export function saveEffects(settings: EffectSettings) {
 
 type Impact = { at: number; frequency: number; decay: number; body: number; texture: number }
 const impacts: Record<Exclude<Effect, 'scratch' | 'crackle'>, Impact[]> = {
+  volumeKnob: [
+    { at: 0, frequency: 410, decay: 0.016, body: 0.16, texture: 0.38 },
+    { at: 0.009, frequency: 265, decay: 0.014, body: 0.07, texture: 0.11 },
+  ],
   needleDrop: [
     { at: 0, frequency: 152, decay: 0.037, body: 0.25, texture: 0.57 },
     { at: 0.023, frequency: 290, decay: 0.015, body: 0.05, texture: 0.15 },
@@ -68,7 +73,7 @@ const impacts: Record<Exclude<Effect, 'scratch' | 'crackle'>, Impact[]> = {
 // resonances model the cartridge, buttons and platter. No sampled material.
 function synthesize(context: AudioContext, effect: Effect) {
   const rate = context.sampleRate
-  const seconds = effect === 'crackle' ? 7 : effect === 'scratch' ? 1.13 : 0.24
+  const seconds = effect === 'crackle' ? 7 : effect === 'scratch' ? 1.13 : effect === 'volumeKnob' ? 0.04 : 0.24
   const buffer = context.createBuffer(1, Math.round(rate * seconds), rate)
   const samples = buffer.getChannelData(0)
   let seed = 1234567 + effectKeys.indexOf(effect) * 69

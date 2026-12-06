@@ -1,0 +1,138 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Controls, time, type ControlsProps } from './Controls'
+import { asset, displayTitle, listeningOrder, trackDurations, tracks } from './tracks'
+
+type Presentation = 'inline' | 'mini' | 'expanded'
+
+export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
+  controls: ControlsProps
+  continuous: boolean
+  onContinuous: (enabled: boolean) => void
+  onSelect: (index: number) => void
+}) {
+  const [presentation, setPresentation] = useState<Presentation>('inline')
+  const [listOpen, setListOpen] = useState(false)
+  const dock = useRef<HTMLDivElement>(null)
+  const vinyl = useRef<HTMLButtonElement>(null)
+  const minimize = useRef<HTMLButtonElement>(null)
+  const previous = useRef<DOMRect>(null)
+  const animation = useRef<Animation>(null)
+  const focusedByButton = useRef(false)
+  const current = useRef<Presentation>('inline')
+
+  function present(next: Presentation, animate = true) {
+    if (current.current === next) return
+    if (next === 'expanded') dock.current!.style.setProperty('--dock-height', dock.current!.offsetHeight + 'px')
+    previous.current = animate ? vinyl.current!.getBoundingClientRect() : null
+    current.current = next
+    setPresentation(next)
+  }
+
+  useLayoutEffect(() => {
+    const record = vinyl.current!
+    animation.current?.cancel()
+    const from = previous.current
+    previous.current = null
+    if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const to = record.getBoundingClientRect()
+      animation.current = record.animate([
+        { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+        { transform: 'none' },
+      ], { duration: presentation === 'expanded' ? 620 : 680, easing: 'cubic-bezier(.22,.74,.25,1)' })
+    }
+    if (focusedByButton.current) {
+      focusedByButton.current = false
+      if (presentation === 'expanded') minimize.current?.focus({ preventScroll: true })
+      if (presentation === 'mini') record.focus({ preventScroll: true })
+    }
+  }, [presentation])
+
+  useLayoutEffect(() => {
+    const element = dock.current!
+    function measure(animate = true) {
+      const top = element.getBoundingClientRect().top + 24
+      const bottom = top + 44
+      if (current.current === 'inline') {
+        if (bottom <= 14 || top >= innerHeight - 14) present('mini', animate)
+      } else if (top >= 12 && bottom <= innerHeight - 12) {
+        present('inline', animate)
+      }
+    }
+    measure(false)
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        measure()
+      })
+    }
+    const size = new ResizeObserver(schedule)
+    size.observe(element)
+    addEventListener('scroll', schedule, { passive: true })
+    addEventListener('resize', schedule)
+    return () => {
+      size.disconnect()
+      cancelAnimationFrame(frame)
+      removeEventListener('scroll', schedule)
+      removeEventListener('resize', schedule)
+      animation.current?.cancel()
+    }
+  }, [])
+
+  function close(restoreFocus: boolean) {
+    focusedByButton.current = restoreFocus
+    present('mini')
+  }
+
+  useEffect(() => {
+    if (presentation !== 'expanded') return
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !dock.current?.contains(event.target)) close(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) close(true)
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [presentation])
+
+  const mini = presentation === 'mini'
+  return <div className="global-player-dock" data-presentation={presentation} ref={dock}>
+    <Controls {...controls} compact={mini}
+      vinyl={<button className="mini global-vinyl" type="button" ref={vinyl}
+        disabled={!mini} aria-hidden={!mini} aria-label="Open Now Playing" onClick={() => {
+          focusedByButton.current = true
+          present('expanded')
+        }}>
+        <span className="global-vinyl-face" data-playing={controls.playing}>
+          {controls.track && <img className="mini-art" src={asset(controls.track.artwork)} alt="" />}
+        </span>
+        <span className="global-vinyl-light" />
+      </button>}
+      minimize={presentation === 'expanded' && <button className="global-minimize" type="button"
+        aria-label="Minimize Now Playing" ref={minimize} onClick={() => close(true)}>−</button>}
+      listOpen={listOpen && !mini} onTrackList={() => setListOpen(open => !open)}
+      extra={<div className="global-options" inert={mini}>
+        <label className="continuous-playback"><input type="checkbox" checked={continuous}
+          onChange={event => onContinuous(event.currentTarget.checked)} /> Continuous Playback</label>
+        <ul id="global-vinyl-tracks" className="global-track-list" aria-label="Available tracks" hidden={!listOpen}>
+          {listeningOrder.map(index => {
+            const track = tracks[index]
+            const active = track === controls.track
+            return <li key={track.title}><button type="button" aria-current={active ? 'true' : undefined}
+              aria-label={'Play ' + displayTitle(track)} disabled={controls.busy} onClick={() => onSelect(index)}>
+              <span className="global-track-art"><img src={asset(track.artwork)} alt="" /></span>
+              <span>{displayTitle(track)}</span>
+              <span>{time(active && controls.duration ? controls.duration : trackDurations[index])}</span>
+              <span aria-hidden="true">{active && controls.playing ? '▮▮' : '▶'}</span>
+            </button></li>
+          })}
+        </ul>
+      </div>} />
+  </div>
+}

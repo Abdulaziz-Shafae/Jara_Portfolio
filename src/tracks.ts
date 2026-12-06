@@ -16,3 +16,13 @@ export const tracks: Track[] = [
 ]
 
 export const asset = (filename: string) => '/music/' + filename
+
+// Durations from loadedmetadata on the six R2 masters, indexed by crate slot.
+export const trackDurations = [117.81805, 160.055147, 150.813605, 174.706939, 159.056689, 209.74585]
+export const listeningOrder = [2, 1, 0, 5, 4, 3]
+
+export function displayTitle(track: Track) {
+  if (track === tracks[1]) return 'LOWKEY'
+  if (track === tracks[3]) return 'ASLI'
+  return track.title
+}

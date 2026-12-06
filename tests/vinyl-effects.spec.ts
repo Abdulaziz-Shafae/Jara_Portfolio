@@ -43,7 +43,7 @@ async function probeAudio(page: Page) {
   return () => page.evaluate(() => (window as Window & { soundProbe: Probe }).soundProbe)
 }
 
-test('auditions seven effects and persists, copies and resets settings', async ({ page, context }) => {
+test('auditions the effects and persists, copies and resets settings', async ({ page, context }) => {
   const read = await probeAudio(page)
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/poc/vinyl-player')
@@ -55,32 +55,86 @@ test('auditions seven effects and persists, copies and resets settings', async (
 
   const initial = {
     'Needle Drop': 50, 'Needle Lift': 50, 'Vinyl Scratch': 7, 'Vinyl Crackle': 6,
-    'Button Click': 50, 'Record Placement': 44, 'Record Removal': 42,
+    'Button Click': 50, 'Record Placement': 44, 'Record Removal': 42, 'Volume Knob': 15,
   }
   for (const [index, [name, value]] of Object.entries(initial).entries()) {
     await expect(page.getByRole('slider', { name, exact: true })).toHaveValue(String(value))
     await page.getByRole('button', { name: 'Preview ' + name, exact: true }).click()
     await expect.poll(async () => (await read()).cues.length).toBe(index + 1)
   }
-  expect((await read()).cues.map(cue => Number(cue.seconds.toFixed(2)))).toEqual([.24, .24, 1.13, 7, .24, .24, .24])
+  expect((await read()).cues.map(cue => Number(cue.seconds.toFixed(2)))).toEqual([.24, .24, 1.13, 7, .24, .24, .24, .04])
 
   const scratch = page.getByRole('slider', { name: 'Vinyl Scratch', exact: true })
+  const detent = page.getByRole('slider', { name: 'Volume Knob', exact: true }).and(page.locator('.vinyl-effects-panel input'))
   await scratch.press('End')
+  await detent.fill('35')
   await page.getByRole('button', { name: 'Copy Settings as JSON' }).click()
   await expect(page.getByText('Settings copied.')).toBeVisible()
   const copied = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()))
-  expect(copied).toMatchObject({ enabled: true, volumes: { scratch: 100, crackle: 6 } })
+  expect(copied).toMatchObject({ enabled: true, volumes: { scratch: 100, crackle: 6, volumeKnob: 35 } })
   await page.getByRole('checkbox', { name: 'Enable sound effects' }).uncheck()
   await expect(page.getByRole('button', { name: 'Preview Vinyl Scratch' })).toBeDisabled()
   await page.reload()
   await gear.click()
   await expect(scratch).toHaveValue('100')
+  await expect(detent).toHaveValue('35')
   await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).not.toBeChecked()
   await page.getByRole('button', { name: 'Reset to Defaults' }).click()
   for (const [name, value] of Object.entries(initial)) {
     await expect(page.getByRole('slider', { name, exact: true })).toHaveValue(String(value))
   }
   await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).toBeChecked()
+})
+
+test('damps knob drags, respects the stops and ticks at a detent', async ({ page, hasTouch, browserName }) => {
+  const read = await probeAudio(page)
+  await page.goto('/poc/vinyl-player')
+  const knob = page.locator('.knob input')
+  const slider = page.getByRole('slider', { name: 'Volume', exact: true })
+  const angle = () => page.locator('.knob span').evaluate(el => (el as HTMLElement).style.transform)
+  await knob.scrollIntoViewIfNeeded()
+  const box = (await knob.boundingBox())!
+  const point = { x: box.x + box.width * 0.8, y: box.y + box.height / 2 }
+  const cdp = hasTouch && browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+  if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  else {
+    await page.mouse.move(point.x, point.y)
+    await page.mouse.down()
+  }
+  await expect(knob).toHaveValue('80')
+  const next = { x: point.x, y: point.y + 72 }
+  if (cdp) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [next] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await page.mouse.move(next.x, next.y)
+    await page.mouse.up()
+  }
+  const damped = Number(await knob.inputValue())
+  expect(damped).toBeLessThan(80)
+  expect(damped).toBeGreaterThanOrEqual(76)
+  await expect(slider).toHaveValue(String(damped))
+  await knob.press('Home')
+  await knob.press('ArrowLeft')
+  await expect(slider).toHaveValue('0')
+  expect(await angle()).toBe('rotate(-135deg)')
+  await knob.press('End')
+  await knob.press('ArrowRight')
+  await expect(slider).toHaveValue('100')
+  expect(await angle()).toBe('rotate(135deg)')
+
+  await slider.fill('84')
+  await page.waitForTimeout(100)
+  const cues = (await read()).cues.length
+  await knob.press('ArrowRight')
+  await expect.poll(async () => (await read()).cues.length).toBe(cues + 1)
+  expect((await read()).cues.at(-1)?.seconds).toBeCloseTo(.04)
+  await knob.press('ArrowRight')
+  expect((await read()).cues).toHaveLength(cues + 1)
+  await page.waitForTimeout(100)
+  await knob.press('ArrowLeft')
+  await expect.poll(async () => (await read()).cues.length).toBe(cues + 2)
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
 })
 
 test('synchronizes contact, record transfer and touch or mouse scratching with independent music', async ({ page }, info) => {

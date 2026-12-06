@@ -13,6 +13,8 @@ if (!route) document.title = 'JARA — Interactive Lab'
 const root = createRoot(document.getElementById('root')!)
 if (route === '/poc/press-magazine') {
   void import('./press/PressMagazine').then(({ PressMagazine }) => root.render(<PressMagazine />))
+} else if (/^\/poc\/global-vinyl-player(?:\/(?:music|fashion|press))?$/.test(route)) {
+  void import('./GlobalVinylPage').then(({ GlobalVinylPage }) => root.render(<GlobalVinylPage />))
 } else root.render(
   route === '/poc/vinyl-player'
     ? <MusicSection />

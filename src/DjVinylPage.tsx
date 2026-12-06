@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent } from 'react'
+import gsap from 'gsap'
 import { BackToLab } from './BackToLab'
 import { VolumeKnob } from './VolumeKnob'
 import { getPlayback } from './audio'
@@ -34,6 +35,30 @@ function polar(event: PointerEvent<HTMLElement>) {
 }
 function wrap(delta: number) { return Math.atan2(Math.sin(delta), Math.cos(delta)) }
 
+function HardwareButton({ children, ...props }: ComponentProps<'button'>) {
+  return <button type="button" {...props}><span className="dj-button-cap">{children}</span></button>
+}
+
+function TrackMarquee({ title }: { title: string }) {
+  const windowRef = useRef<HTMLSpanElement>(null)
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const [overflow, setOverflow] = useState(0)
+  useEffect(() => {
+    const viewport = windowRef.current!
+    const text = titleRef.current!
+    const measure = () => setOverflow(Math.max(0, text.offsetWidth - viewport.clientWidth))
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    observer.observe(text)
+    measure()
+    return () => observer.disconnect()
+  }, [title])
+  return <span className="dj-title-window" ref={windowRef}>
+    <strong key={title} ref={titleRef} data-marquee={overflow > 1}
+      style={{ '--title-travel': `-${overflow}px` } as CSSProperties}>{title}</strong>
+  </span>
+}
+
 export function DjVinylPage() {
   const [index, setIndex] = useState(() => Math.max(0, tracks.indexOf(player.currentTrack ?? tracks[2])))
   const [power, setPower] = useState(true)
@@ -56,6 +81,11 @@ export function DjVinylPage() {
   const sampleContext = useRef<AudioContext>(null)
   const padOutput = useRef<DynamicsCompressorNode>(null)
   const wheel = useRef<HTMLDivElement>(null)
+  const transferLayer = useRef<HTMLDivElement>(null)
+  const transfer = useRef<gsap.core.Timeline>(null)
+  const crateSlots = useRef<(HTMLSpanElement | null)[]>([])
+  const [mounted, setMounted] = useState<number | null>(index)
+  const [flying, setFlying] = useState<number | null>(null)
   const drag = useRef<{ id: number; zone: 'scratch' | 'seek'; angle: number; x: number; y: number; time: number; at: number; lastSeek: number; wasPlaying: boolean }>(null)
   const releaseId = useRef(0)
   const rotation = useRef(0)
@@ -104,12 +134,66 @@ export function DjVinylPage() {
     window.scrollTo(0, 0)
   }
 
+  useEffect(() => {
+    if (section === 'deck') return
+    transfer.current?.kill()
+    transfer.current = null
+    setMounted(ejected ? null : index)
+    setFlying(null)
+  }, [section, index, ejected])
+  useEffect(() => () => { transfer.current?.kill() }, [])
+
+  function moveRecord(next: number) {
+    const layer = transferLayer.current
+    const platter = wheel.current
+    if (!layer || !platter || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setMounted(next)
+      return
+    }
+    const sequence = gsap.timeline({ onComplete: () => { transfer.current = null } })
+    transfer.current = sequence
+    function flight(track: number, from: Element, to: Element, seconds: number, at: number, ontoDeck: boolean) {
+      const path = { progress: 0 }
+      const angle = ontoDeck ? 0 : rotation.current
+      function paint() {
+        const base = layer!.getBoundingClientRect()
+        const source = from.getBoundingClientRect()
+        const target = to.getBoundingClientRect()
+        const deckWidth = platter!.getBoundingClientRect().width * .9
+        const mix = path.progress
+        const width = gsap.utils.interpolate(from === platter ? deckWidth : source.width, to === platter ? deckWidth : target.width, mix)
+        const x = gsap.utils.interpolate(source.left + source.width / 2, target.left + target.width / 2, mix) - base.left
+        const y = gsap.utils.interpolate(source.top + source.height / 2, target.top + target.height / 2, mix) - base.top
+          - Math.sin(mix * Math.PI) * Math.min(54, deckWidth * .16)
+        layer!.style.setProperty('--flight-position', `translate3d(${x - width / 2}px,${y - width / 2}px,0) scale(${width / 332})`)
+        layer!.style.setProperty('--flight-angle', `${angle}deg`)
+        layer!.style.setProperty('--flight-mix', String(ontoDeck ? mix : 1 - mix))
+      }
+      sequence.call(() => {
+        paint()
+        setFlying(track)
+        setMounted(null)
+      }, [], at)
+      // POC 01 uses this arc, interpolation, easing, and 0.52/0.57s flight timing.
+      sequence.to(path, { progress: 1, duration: seconds, ease: 'power2.inOut', onUpdate: paint }, at)
+      sequence.call(() => {
+        setFlying(null)
+        if (ontoDeck) { rotation.current = 0; setMounted(track) }
+      }, [], at + seconds)
+    }
+    const incoming = crateSlots.current[next]!
+    if (mounted !== null) flight(mounted, platter, crateSlots.current[mounted]!, .52, 0, false)
+    flight(next, incoming, platter, .57, mounted === null ? 0 : .52, true)
+  }
+
   function select(next: number) {
+    if (transfer.current || drag.current) return
     if (next === index && !ejected) {
       if (player.paused) toggle()
       setPicker(false)
       return
     }
+    moveRecord(next)
     releaseId.current++
     player.setScratchMuted(false); scratch.stop(); player.load(tracks[next]); setIndex(next); setPicker(false)
     setEjected(false)
@@ -143,13 +227,14 @@ export function DjVinylPage() {
     onSelect={select}
     controls={{
       track: ejected ? null : current, currentTime: position, duration, volume, playing,
-      busy: false, status: '', onToggle: toggle, onStep: step,
+      busy: flying !== null, status: '', onToggle: toggle, onStep: step,
       onEject: () => {
         releaseId.current++
         scratch.stop()
         player.setScratchMuted(false)
         player.load(null)
         setEjected(true)
+        setMounted(null)
         setPlaying(false)
         setPosition(0)
         setDuration(0)
@@ -158,7 +243,7 @@ export function DjVinylPage() {
       setVolume: value => { player.setVolume(value); setVolume(value) },
     }} />
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!power || ejected || event.button !== 0 || !event.isPrimary) return
+    if (!power || ejected || transfer.current || event.button !== 0 || !event.isPrimary) return
     const point = polar(event)
     if (point.radius < .31 || point.radius > 1) return
     const zone = point.radius >= .85 ? 'seek' : 'scratch'
@@ -277,7 +362,7 @@ export function DjVinylPage() {
         <div className="dj-deck" data-power={power}>
         <div className="dj-body" />
         <div className="dj-left-bank">
-          <div className="dj-power"><button className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</button><span>POWER</span></div>
+          <div className="dj-power"><HardwareButton className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</HardwareButton><span>POWER</span></div>
           <div className="dj-knob-wrap"><div className="dj-knob-scale">
             <svg className="dj-knob-ticks" viewBox="0 0 100 100" aria-hidden="true">
               {volumeTicks.map(angle => <line key={angle} x1="50" x2="50" y1="1" y2={angle % 30 === 15 || angle % 30 === -15 ? 11 : 7} transform={`rotate(${angle} 50 50)`} />)}
@@ -291,10 +376,15 @@ export function DjVinylPage() {
               setVolume(value)
             }} />
           </div><span>VOLUME</span></div>
-          <div className="dj-left-actions"><button className="dj-button" aria-label="Repeat" aria-pressed={repeat} onClick={() => setRepeat(!repeat)}><b aria-hidden="true">↻</b><span>REPEAT</span></button><button className="dj-button" aria-label="View" aria-pressed={info} onClick={() => setInfo(!info)}><b aria-hidden="true">◉</b><span>VIEW</span></button><button className="dj-button dj-restart" aria-label="Restart" onClick={() => player.seek(0)}><b aria-hidden="true">↤</b><span>RESTART</span></button></div>
+          <div className="dj-left-actions"><HardwareButton className="dj-button" aria-label="Repeat" aria-pressed={repeat} onClick={() => setRepeat(!repeat)}><b aria-hidden="true">↻</b><span>REPEAT</span></HardwareButton><HardwareButton className="dj-button" aria-label="View" aria-pressed={info} onClick={() => setInfo(!info)}><b aria-hidden="true">◉</b><span>VIEW</span></HardwareButton><HardwareButton className="dj-button dj-restart" aria-label="Restart" onClick={() => player.seek(0)}><b aria-hidden="true">↤</b><span>RESTART</span></HardwareButton></div>
         </div>
         <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.zone ?? 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Jog wheel: drag vinyl to scratch, outer rim to seek">
-          <div className="dj-rim" /><div className="dj-disc"><div className="dj-grooves" /><div className="dj-label">{info ? <div className="dj-lcd">
+          <div className="dj-rim" />
+          <div className="dj-disc" data-mounted={mounted !== null}>
+            <div className="dj-grooves" />
+            {!info && mounted !== null && <div className="dj-label"><img src={asset(tracks[mounted].artwork)} alt={displayTitle(tracks[mounted]) + ' cover'} /></div>}
+          </div>
+          {info && mounted !== null && <div className="dj-label dj-label-stationary"><div className="dj-lcd" data-long-title={displayTitle(current).length > 13}>
             <div className="dj-lcd-header">
               <strong>{displayTitle(current)}</strong>
               {releaseDates[current.artwork]
@@ -305,15 +395,17 @@ export function DjVinylPage() {
               <span>{time(position)} / {time(lcdDuration)}</span>
               <progress aria-label="Playback progress" max={lcdDuration || 1} value={position} />
             </div>
-          </div> : <img src={asset(current.artwork)} alt={displayTitle(current) + ' cover'} />}</div></div><div className="dj-spindle" /></div>
-        <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button>
+          </div></div>}
+          <div className="dj-spindle" />
+        </div>
+        <div className="dj-display"><div className="dj-screen"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><TrackMarquee title={displayTitle(current)} /></button>
           <input className="dj-track-progress" type="range" aria-label="Seek track" aria-valuetext={`${time(position)} of ${time(lcdDuration)}`}
             min="0" max="1" step=".001" value={lcdDuration ? Math.min(1, position / lcdDuration) : 0}
             disabled={!power || ejected}
             style={{ '--played': `${lcdDuration ? Math.min(100, position * 100 / lcdDuration) : 0}%` } as CSSProperties}
             onChange={event => scrubTrack(event.currentTarget.valueAsNumber)}
             onPointerUp={event => { if (player.paused) scrubTrack(event.currentTarget.valueAsNumber) }} />
-          <div className="dj-timing">{time(position)} / {time(duration)}</div>
+          <div className="dj-timing">{time(position)} / {time(duration)}</div></div>
           {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
         <div className="dj-tempo">
           <strong>TEMPO</strong>
@@ -323,23 +415,32 @@ export function DjVinylPage() {
               onChange={event => changeTempo(Number(event.currentTarget.value) / 100)} />
           </div>
           <output aria-label="Playback speed">{Math.round(tempo * 100)}%</output>
-          <button className="dj-button dj-tempo-reset" aria-label="Tempo reset" data-normal={tempo === 1} onClick={() => changeTempo(1)}>
+          <HardwareButton className="dj-button dj-tempo-reset" aria-label="Tempo reset" data-normal={tempo === 1} onClick={() => changeTempo(1)}>
             <i aria-hidden="true" /> RESET
-          </button>
+          </HardwareButton>
         </div>
-        <div className="dj-transport"><button className="dj-button" aria-label="Previous track" onClick={() => step(-1)}>◀Ⅰ</button><button className="dj-button dj-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</button><button className="dj-button" aria-label="Next track" onClick={() => step(1)}>Ⅰ▶</button></div>
-        <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><button className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></button><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
+        <div className="dj-transport"><HardwareButton className="dj-button" aria-label="Previous track" onClick={() => step(-1)}>◀Ⅰ</HardwareButton><HardwareButton className="dj-button dj-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</HardwareButton><HardwareButton className="dj-button" aria-label="Next track" onClick={() => step(1)}>Ⅰ▶</HardwareButton></div>
+        <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><HardwareButton className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></HardwareButton><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
       </div>
       <div className="dj-vinyl-dock">{popup}</div>
       </div><section className="crate" aria-label="Record collection">
         <h2>THE CRATE <span>· 06 RECORDS</span></h2>
         <div className="slots">{tracks.map((track, slot) => <button key={track.title} className="slot"
-          data-empty={slot === index && !ejected} aria-current={slot === index && !ejected ? 'true' : undefined}
-          onClick={() => slot === index && !ejected ? wheel.current?.scrollIntoView({ block: 'center' }) : select(slot)}>
-          <span className="slot-circle dj-crate-record">{(slot !== index || ejected) && <img src={asset(track.artwork)} alt="" />}</span>
+          data-empty={slot === mounted} aria-current={slot === index && !ejected ? 'true' : undefined}
+          onClick={() => slot === mounted ? wheel.current?.scrollIntoView({ block: 'center' }) : select(slot)}>
+          <span className="slot-circle dj-crate-record" data-flying={slot === flying} ref={node => { crateSlots.current[slot] = node }}>
+            {slot !== mounted && slot !== flying && <img src={asset(track.artwork)} alt="" />}
+          </span>
           <span className="slot-title">{track.title}</span>
         </button>)}</div>
-      </section></div>
+      </section>
+      <div className="dj-transfer-layer" ref={transferLayer} aria-hidden="true">
+        {flying !== null && <div className="dj-flight">
+          <div className="dj-flight-face"><div className="dj-flight-crate" /><div className="dj-flight-vinyl" />
+            <img src={asset(tracks[flying].artwork)} alt="" />
+          </div>
+        </div>}
+      </div></div>
     </section> : <><header className="dj-heading"><h1>{section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1></header>
       <section className="dj-feature"><img src={section === 'fashion' ? '/lab/tattoo-glow.webp' : '/lab/press-magazine.webp'} alt={section === 'fashion' ? 'JARA tattoo artwork' : 'JARA press magazine'} /></section></>}
     {section !== 'deck' && <div className="dj-vinyl-dock dj-vinyl-dock-away">{popup}</div>}

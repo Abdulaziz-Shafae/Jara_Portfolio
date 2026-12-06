@@ -69,6 +69,41 @@ test('track bar starts paused playback and scrubs while playing', async ({ page,
   await expect(transport.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
 })
 
+test('all crate transfers land and titles remain within the screen', async ({ page }) => {
+  test.setTimeout(45000)
+  await page.goto('/poc/dj-vinyl-player')
+  const slots = page.getByRole('region', { name: 'Record collection' }).getByRole('button')
+  const deckCover = page.locator('.dj-disc .dj-label img')
+  const screen = page.locator('.dj-screen')
+  const title = screen.locator('strong')
+  const covers = ['48c49.png', 'c743a.png', 'fc866.png', '61f0f.png', 'c183f.png', 'f2ee7.png']
+  for (const index of [0, 1, 2, 3, 4, 5]) {
+    await slots.nth(index).click()
+    if (index === 0) {
+      await expect(page.locator('.dj-flight')).toHaveCount(1)
+      await slots.nth(1).dispatchEvent('click')
+    }
+    await expect(deckCover).toHaveAttribute('src', '/music/' + covers[index])
+    await expect(page.locator('.dj-flight')).toHaveCount(0)
+    await expect(slots.nth(index)).toHaveAttribute('data-empty', 'true')
+    const fits = await screen.evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      return [...element.querySelectorAll('.dj-title-window,.dj-track-progress,.dj-timing')].every(child => {
+        const rect = child.getBoundingClientRect()
+        return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
+          rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1
+      })
+    })
+    expect(fits).toBe(true)
+    const overflows = await title.evaluate(element => element.clientWidth > element.parentElement!.clientWidth + 1)
+    await expect(title).toHaveAttribute('data-marquee', String(overflows))
+  }
+  await page.getByRole('button', { name: 'View' }).click()
+  const lcd = page.locator('.dj-label-stationary')
+  await expect(lcd).toHaveCSS('transform', 'none')
+  expect(await lcd.evaluate(el => !!el.closest('.dj-disc'))).toBe(false)
+})
+
 test('four pads trigger immediate generated sounds', async ({ page }) => {
   await page.addInitScript(() => {
     let starts = 0

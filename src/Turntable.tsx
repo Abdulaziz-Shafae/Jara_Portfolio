@@ -70,13 +70,14 @@ interface Props {
   setVolume: (volume: number) => void
   onToggle: () => void
   onStartStop: () => void
+  onTouchGrip: () => void
   onSeekStart: () => boolean
   onSeekMove: (rotation: number, progress: number | null) => void
   onSeekEnd: (cancelled: boolean) => void
 }
 
 export function Turntable({ platter, arm, playing, motorRunning, showHint, gold, busy, detached, volume, setVolume, onToggle, onStartStop,
-  onSeekStart, onSeekMove, onSeekEnd }: Props) {
+  onTouchGrip, onSeekStart, onSeekMove, onSeekEnd }: Props) {
   const gesture = useRef<{ id: number; x: number; y: number; bearing: number; rotation: number; dragging: boolean }>(null)
   const suppressClick = useRef(false)
 
@@ -163,6 +164,7 @@ export function Turntable({ platter, arm, playing, motorRunning, showHint, gold,
     </div>
     <div className="arm-layer">
       <button className="tonearm layer" ref={arm} style={box(armBox.x, armBox.y, armBox.width, armBox.height)} data-hint={showHint} data-gold={gold}
+        onTouchStart={event => { if (event.nativeEvent.isTrusted && event.touches.length === 1 && !busy && !detached) onTouchGrip() }}
         onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
         onClick={event => { if (event.detail === 0 || !suppressClick.current) onToggle() }}
         aria-label={playing ? 'Lift tonearm and pause' : 'Lower tonearm and play'} disabled={busy || detached}>

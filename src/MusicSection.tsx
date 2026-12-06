@@ -76,7 +76,7 @@ export function MusicSection() {
   const discs = useRef<(HTMLDivElement | null)[]>([])
   const controller = useRef<{ toggle: (fromArm?: boolean) => void; startStop: () => void; select: (index: number | null) => void;
     step: (delta: number) => void; seek: (time: number) => void; setVolume: (volume: number) => void;
-    startArmSeek: () => boolean; moveArmSeek: (rotation: number, progress: number | null) => void; endArmSeek: (cancelled: boolean) => void }>(null)
+    touchGrip: () => void; startArmSeek: () => boolean; moveArmSeek: (rotation: number, progress: number | null) => void; endArmSeek: (cancelled: boolean) => void }>(null)
   const [track, setTrack] = useState<number | null>(firstTrack)
   const [mode, setMode] = useState<Mode>('idle')
   const [motorRunning, setMotorRunning] = useState(false)
@@ -103,7 +103,7 @@ export function MusicSection() {
     let lastSelected = firstTrack
     let state: Mode = 'idle'
     let locked = false
-    let armSeek: { time: number; onGroove: boolean; rotation: number; movedAt: number } | null = null
+    let armSeek: { progress: number | null; onGroove: boolean; rotation: number; movedAt: number } | null = null
     let armOnRecord = false
     let inView = false
     let disposed = false
@@ -118,6 +118,7 @@ export function MusicSection() {
     let playbackRequest = 0
     let wantsPlayback = false
     let playbackReady = false
+    let transferPlaybackFailed = false
     const armElement = arm.current!
     gsap.set(armElement, { rotation: restAngle })
     const rotateArm = gsap.quickSetter(armElement, 'rotation', 'deg')
@@ -223,7 +224,7 @@ export function MusicSection() {
       pausePlayback()
       seekTween?.kill()
       seekMotion.offset = 0
-      rotateArm(grooveAngle(player.duration, player.duration))
+      rotateArm(grooveAngle(1, 1))
       setCurrentTime(player.duration)
       changeMode('completed')
     }
@@ -253,17 +254,20 @@ export function MusicSection() {
     async function startPlayback() {
       const request = ++playbackRequest
       wantsPlayback = true
-      setStatus('Loading audio…')
+      setStatus('')
       try {
         await player.play()
         if (!disposed && request === playbackRequest) {
           playbackReady = true
-          effects.setGroove(armOnRecord)
+          if (state !== 'switching') effects.setGroove(armOnRecord)
           if (!locked) changeMode('playing')
           setStatus('')
         }
       } catch {
-        if (!disposed && request === playbackRequest) playbackFailed()
+        if (!disposed && request === playbackRequest) {
+          if (locked && state === 'switching') transferPlaybackFailed = true
+          else playbackFailed()
+        }
       }
     }
 
@@ -348,20 +352,27 @@ export function MusicSection() {
         })
         return
       }
+      transferPlaybackFailed = false
+      player.load(tracks[next])
+      player.muteForTransfer()
+      void startPlayback()
       sequence.call(() => { angle = 0 }, [], incomingAt)
       transfer(next, next, deckPosition, config.loadTime, incomingAt)
       const needleAt = incomingAt + config.loadTime * time
       sequence.call(() => {
         lastSelected = next
-        player.load(tracks[next])
         setCurrentTime(0)
         setDuration(player.duration)
         setMotor(config.rpm, 0.42)
       }, [], needleAt)
       moveArm(sequence, grooveAngle(0, 0), needleAt)
       sequence.call(() => {
+        player.finishTransfer()
+        if (transferPlaybackFailed) {
+          playbackFailed()
+          return
+        }
         finish()
-        void startPlayback()
       })
     }
 
@@ -396,15 +407,20 @@ export function MusicSection() {
         }
       },
       setVolume: value => { player.setVolume(value); setVolume(value) },
+      touchGrip: () => {
+        const appleTouch = /^(iPhone|iPad|iPod)$/.test(navigator.platform) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+        if (appleTouch && !wantsPlayback && !locked && selected !== null) player.primeTouch()
+      },
       startArmSeek: () => {
-        if (locked || armSeek || selected === null || player.duration <= 0) return false
+        if (locked || armSeek || selected === null) return false
         pausePlayback()
         effects.unlock()
         armSeek = {
-          time: player.time, onGroove: armOnRecord,
+          progress: null, onGroove: armOnRecord,
           rotation: Number(gsap.getProperty(armElement, 'rotation')), movedAt: performance.now() - 16,
         }
-        setCurrentTime(armSeek.time)
+        setCurrentTime(player.time)
         seekTween?.kill()
         seekMotion.offset = 0
         setStatus('')
@@ -426,17 +442,17 @@ export function MusicSection() {
           return
         }
         effects.scratch(speed)
-        armSeek.time = progress * player.duration
+        armSeek.progress = progress
         setDuration(player.duration)
-        setCurrentTime(armSeek.time)
+        setCurrentTime(progress * player.duration)
       },
       endArmSeek: cancelled => {
         if (!armSeek) return
-        const { time, onGroove } = armSeek
+        const { progress, onGroove } = armSeek
         armSeek = null
         effects.stopScratch()
         effects.unlock()
-        player.seek(time)
+        if (progress !== null) player.seekToGroove(progress)
         setCurrentTime(player.time)
         if (!onGroove) {
           const sequence = begin()
@@ -449,7 +465,7 @@ export function MusicSection() {
           effects.setGroove(false)
           return
         }
-        if (time >= player.duration) {
+        if (progress === 1) {
           completeTrack()
           return
         }
@@ -474,9 +490,10 @@ export function MusicSection() {
     })
     visibility.observe(section.current!)
     const unsubscribe = player.subscribe(event => {
-      setDuration(player.duration)
-      if (!armSeek) setCurrentTime(player.time)
-      if (event.type === 'waiting' && wantsPlayback) setStatus('Buffering audio…')
+      if (state !== 'switching') {
+        setDuration(player.duration)
+        if (!armSeek) setCurrentTime(player.time)
+      }
       if (event.type === 'playing' && wantsPlayback) setStatus('')
       if (event.type === 'error' && state === 'idle' && !wantsPlayback) {
         setStatus('Audio could not load. Press Play to try again.')
@@ -529,6 +546,7 @@ export function MusicSection() {
       <div className="stage" ref={stage}>
         <div className="left-column">
           <Turntable platter={platter} arm={arm} playing={playing} motorRunning={motorRunning} gold={!armUsed}
+            onTouchGrip={() => controller.current?.touchGrip()}
             showHint={!armUsed && visible && mode === 'idle' && !busy && track !== null} busy={busy} detached={track === null}
             onSeekStart={() => controller.current?.startArmSeek() ?? false}
             onSeekMove={(rotation, progress) => controller.current?.moveArmSeek(rotation, progress)} onSeekEnd={cancelled => controller.current?.endArmSeek(cancelled)}

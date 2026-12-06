@@ -16,6 +16,7 @@
   min-height: 290px;
   padding: 7px 0 clamp(12px, 3.2vh, 36px);
   background: radial-gradient(ellipse at 40% 17%, #2850cf, #1f43c0 62%, #1a36a4);
+  overflow: clip;
 }
 .press-region[data-reduced="true"] .press-sticky { position: relative; }
 .press-top {
@@ -78,6 +79,13 @@
 .press-stage[data-layout="single"] .press-overlay {
   --pw: min(calc(100cqw - 25px), calc((100cqh - 23px) * 440 / 590), 440px);
 }
+.press-stage[data-layout="single"] .press-slot-0 {
+  left: calc(var(--press-spine, 50%) - var(--pw));
+  right: auto;
+}
+.press-stage[data-layout="single"][data-side="right"] .press-slot-0 {
+  left: var(--press-spine, 50%);
+}
 .press-edge, .press-semantic {
   position: absolute;
   top: var(--top);
@@ -86,10 +94,12 @@
 }
 .press-right, .press-slot-1 { left: 50%; }
 .press-left, .press-slot-0 { right: 50%; }
-.press-stage:is([data-layout="single"], [data-state="front"], [data-state="back"]) :is(.press-edge, .press-slot-0) {
+.press-stage:is([data-layout="single"], [data-state="front"], [data-state="back"]) .press-edge,
+.press-stage:is([data-state="front"], [data-state="back"]):not([data-layout="single"]) .press-slot-0 {
   left: calc((100% - var(--pw)) / 2);
   right: auto;
 }
+.press-stage[data-layout="single"][data-state="front"] .press-slot-0 { left: var(--press-spine, 50%); }
 .press-edge {
   pointer-events: auto;
   cursor: grab;
@@ -101,6 +111,7 @@
 .press-edge:active { cursor: grabbing; }
 .press-stage[data-layout="single"][data-state="open"] .press-edge { width: max(44px, calc(var(--pw) * .22)); }
 .press-stage[data-layout="single"][data-state="open"] .press-right { left: auto; right: calc((100% - var(--pw)) / 2); }
+.press-stage[data-layout="single"][data-state="open"] .press-left { left: calc((100% - var(--pw)) / 2); }
 .press-hotspot {
   display: grid;
   place-items: center;

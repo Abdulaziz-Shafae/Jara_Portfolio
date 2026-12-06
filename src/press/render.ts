@@ -72,19 +72,26 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement,
     const final = stops.length - 1
     const index = Math.min(final - 1, Math.floor(progress))
     const fraction = progress - index
-    const turning = fraction > 0 && fraction < 1
+    const physicalTurn = !mobile || index % 2 === 0
+    const turning = physicalTurn && fraction > 0 && fraction < 1
     const active = stops[Math.round(progress)]
     const current = sides(stops[index])
     const next = sides(stops[index + 1])
-    const spreadFactor = mobile ? 1 : 2
-    const w = Math.min((width - (mobile ? 25 : 44)) / spreadFactor, (height - 23) * ratio, 440)
+    const w = Math.min((width - (mobile ? 25 : 44)) / (mobile ? 1 : 2), (height - 23) * ratio, 440)
     const h = w / ratio
     const y = (height - h) / 2 - 3
     const cover = index === 0 || index === final - 1
     const centerOffset = (i: number) => i === 0 ? -w / 2 : i === final ? w / 2 : 0
-    const spine = mobile ? (width - w) / 2 : width / 2 + mix(centerOffset(index), centerOffset(index + 1), ease(fraction))
+    const focusOffset = (i: number) => i === 0 ? -w / 2 : i === final ? w / 2 : i % 2 ? w / 2 : -w / 2
+    const spine = width / 2 + (mobile
+      ? mix(focusOffset(index), focusOffset(index + 1), ease(fraction))
+      : mix(centerOffset(index), centerOffset(index + 1), ease(fraction)))
+    stage.style.setProperty('--press-spine', `${spine}px`)
     const leaf = (settings.thickness * settings.stack * w) / 440
-    const physicalPage = mix(stops[index][0], stops[index + 1][0], fraction)
+    const sheetPage = (i: number) => i === 0 ? 1 : i === final ? 16 : 2 * Math.ceil(i / 2)
+    const physicalPage = mobile
+      ? mix(sheetPage(index), sheetPage(index + 1), fraction)
+      : mix(stops[index][0], stops[index + 1][0], fraction)
     const leftCount = (physicalPage - 1) / 2
     const rightCount = (16 - physicalPage) / 2
     const closed = !turning && (active[0] === 1 || active[0] === 16)
@@ -175,37 +182,38 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement,
       ctx.restore()
     }
 
+    const spread = (page: number): Sheet => page === 1 ? { right: 1 }
+      : page === 16 ? { left: 16 }
+      : page % 2 === 0 ? { left: page, right: page + 1 } : { left: page - 1, right: page }
+    const visible = mobile ? spread(active[0]) : sides(active)
     if (!turning) {
-      if (mobile || closed) {
+      if (closed) {
         const number = active[0]
         const direction = number % 2 === 0 ? -1 : 1
-        const x = !mobile && number === 16 ? spine - w : spine
+        const x = number === 16 ? spine - w : spine
         paperStack([{ x, count: Math.max(leftCount, rightCount), page: number }])
         paper(number, x, direction)
       } else {
-        paperStack([{ x: spine - w, count: leftCount, page: active[0] }, { x: spine, count: rightCount, page: active[1] }])
-        paper(active[0], spine - w, -1)
-        paper(active[1], spine, 1)
+        paperStack([{ x: spine - w, count: leftCount, page: visible.left! }, { x: spine, count: rightCount, page: visible.right! }])
+        paper(visible.left, spine - w, -1)
+        paper(visible.right, spine, 1)
       }
       return
     }
 
-    const folded = mobile && stops[index][0] % 2 === 1
-    if (mobile && !folded) {
-      const backing = stops[index + 1][0]
-      paperStack([{ x: spine, count: Math.max(leftCount, rightCount), page: backing }])
-      paper(backing, spine, 1)
-    } else if (!mobile) {
+    const turningCurrent = mobile ? spread(stops[index][0]) : current
+    const turningNext = mobile ? spread(stops[index + 1][0]) : next
+    {
       const stocks: Stock[] = []
-      if (current.left) stocks.push({ x: spine - w, count: leftCount, page: current.left })
-      if (next.right) stocks.push({ x: spine, count: rightCount, page: next.right })
+      if (turningCurrent.left) stocks.push({ x: spine - w, count: leftCount, page: turningCurrent.left })
+      if (turningNext.right) stocks.push({ x: spine, count: rightCount, page: turningNext.right })
       paperStack(stocks)
-      paper(current.left, spine - w, -1)
-      paper(next.right, spine, 1)
+      paper(turningCurrent.left, spine - w, -1)
+      paper(turningNext.right, spine, 1)
     }
 
-    const frontPage = mobile ? stops[index][0] : current.right!
-    const reversePage = mobile ? stops[index + (folded ? 1 : -1)][0] : next.left!
+    const frontPage = turningCurrent.right!
+    const reversePage = turningNext.left!
     const front = load(frontPage)
     const reverse = load(reversePage)
     const corner = w * mix(cornerRatio(frontPage), cornerRatio(reversePage), ease(fraction))
@@ -213,39 +221,37 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement,
     const bend = clamp(1.32 * settings.curl * (cover
       ? settings.coverFlexibility / settings.coverStiffness
       : settings.flexibility / settings.stiffness), .08, 2.25) * arc
-    const bodyAngle = Math.PI * ease(fraction)
-    const angle = folded ? bodyAngle : mobile ? Math.PI * (1 - fraction) : Math.PI * fraction
-    const hinge = folded ? width / 2 - Math.cos(bodyAngle) * w / 2 : spine + (mobile ? w : 0)
+    const angle = Math.PI * fraction
+    const hinge = spine
     const originZ = leaf * mix(rightCount, leftCount, fraction) * .7 * arc
     const flutter = Math.sin(time * .031) * Math.min(Math.abs(speed), 2) * settings.flutter * (cover ? .002 : .011) * arc
     const tilt = clamp(grip, -1, 1) * arc * (cover ? .018 : .06)
 
     // Integrate along the sheet so its length stays constant as the tangent turns.
-    const hingeZ = folded ? -Math.sin(bodyAngle) * w / 2 : 0
+    const hingeZ = 0
     function project(x: number, z: number, edge: number, gripTilt: number): Vertex {
       const scale = 1 + z / (w * 5.5)
       return {
-        x: folded ? width / 2 + (hinge + x - width / 2) * scale : hinge + x * scale,
+        x: hinge + x * scale,
         y: y - (scale - 1) * h / 2 + gripTilt * h * edge * edge,
         scale, z,
       }
     }
-    const vertices = [folded ? project(0, hingeZ, 0, 0) : { x: hinge, y, scale: 1, z: originZ }]
+    const vertices = [{ x: hinge, y, scale: 1, z: originZ }]
     let x = 0
-    let z = hingeZ + (folded ? 0 : originZ)
+    let z = hingeZ + originZ
     for (let i = 1; i <= strips; i++) {
       const u = (i - .5) / strips
-      const curl = folded ? bend * (.28 + Math.abs(Math.cos(bodyAngle)) * .72) : bend
+      const curl = bend
       const tangent = angle + curl * (u * u - .23) + flutter * Math.sin(u * 9)
       x += Math.cos(tangent) * w / strips
       z += Math.sin(tangent) * w / strips
       const edge = i / strips
-      const lift = folded ? arc * edge * edge * w * (cover ? .035 : .075) : 0
-      vertices.push(project(x, z + lift, mobile ? edge : u, tilt))
+      vertices.push(project(x, z, u, tilt))
     }
 
-    const shadowLeft = folded ? spine + w : mobile ? spine : current.left ? spine - w : spine
-    const shadowRight = mobile || next.right ? spine + w : spine
+    const shadowLeft = turningCurrent.left ? spine - w : spine
+    const shadowRight = turningNext.right ? spine + w : spine
     if (shadowRight > shadowLeft) {
       ctx.save()
       ctx.beginPath()
@@ -260,41 +266,7 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement,
       ctx.restore()
     }
 
-    if (folded) {
-      const cos = Math.cos(bodyAngle)
-      const sin = Math.sin(bodyAngle)
-      const depth = Math.min(w * .032, 1.3 + Math.max(leftCount, rightCount) * leaf * 1.14)
-      const face = (u: number, offset: number) => project(cos * w * u + sin * offset, hingeZ + sin * w * u - cos * offset, u, 0)
-      const inner = [face(0, 0), face(1, 0)]
-      const outer = [face(0, depth), face(1, depth)]
-      const point = (vertex: Vertex, bottom: boolean) => ctx.lineTo(vertex.x, vertex.y + (bottom ? h * vertex.scale + depth * .22 : 0))
-      ctx.save()
-      ctx.shadowColor = 'rgba(4,7,30,' + clamp(settings.shadow * .4) + ')'
-      ctx.shadowBlur = 11 * settings.softness * dpr
-      ctx.shadowOffsetY = 5 * dpr
-      ctx.fillStyle = '#786c60'
-      ctx.beginPath()
-      point(inner[0], false)
-      point(outer[0], false)
-      point(outer[0], true)
-      point(outer[1], true)
-      point(inner[1], true)
-      point(inner[0], true)
-      ctx.closePath()
-      ctx.fill()
-      ctx.restore()
-      const backing = load(stops[index + 2]?.[0] ?? frontPage)
-      const underside = load(stops[index - 1]?.[0] ?? 16)
-      const faceDepth = depth * ease(clamp(.5 - cos * 3))
-      // The unbent block needs fewer texture slices than the flexible leaf.
-      const body = Array.from({ length: 13 }, (_, i) => face(i / 12, faceDepth))
-      drawSheet(body, backing, underside, 1, .14)
-    }
-
-    ctx.save()
-    if (mobile && !folded) ctx.globalAlpha = 1 - ease(clamp((fraction - .82) / .18))
-    drawSheet(vertices, front, reverse, mobile && !folded ? -1 : 1)
-    ctx.restore()
+    drawSheet(vertices, front, reverse, 1)
 
     function drawSheet(vertices: Vertex[], front: HTMLImageElement, reverse: HTMLImageElement, orientation: number, shade = 0) {
       const count = vertices.length - 1

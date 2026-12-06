@@ -124,12 +124,17 @@ export function useMagazine(settings: Settings) {
       const isCover = low === 0 || low === last - 1
       const distance = Math.abs(to - position)
       const accelerated = destination !== undefined && Math.abs(destination - position) > 1.02
-      let duration = config.duration * (accelerated ? .48 : 1)
+      let duration = isMobile
+        ? (low === 0 ? 1.1 : low % 2 ? .8 : 1) * config.duration / .48
+        : config.duration * (accelerated ? .48 : 1)
       if (gravity) {
         const mass = isCover ? config.coverWeight : config.weight
-        duration = .49 * Math.sqrt(mass / config.gravity) * (.46 + .54 * Math.sqrt(distance)) / (isCover ? config.coverSettle : 1)
-      } else if (isCover) {
+        duration = (isMobile ? .4 : .49) * Math.sqrt(mass / config.gravity) * (.46 + .54 * Math.sqrt(distance)) / (isCover ? config.coverSettle : 1)
+        if (isMobile) duration = clamp(duration, .35, .5)
+      } else if (isCover && !isMobile) {
         duration /= config.coverSpeed
+      } else if (isCover) {
+        duration *= .75 / config.coverSpeed
       }
       turn = { from: position, to, started: now, duration: Math.max(.085, duration) * 1000, gravity }
     }
@@ -159,7 +164,7 @@ export function useMagazine(settings: Settings) {
         const t = clamp((now - turn.started) / turn.duration)
         const curve = turn.gravity
           ? (1 - Math.pow(1 - t * t, 2 + config.damping))
-          : (1 - Math.cos(Math.PI * t)) / 2
+          : t * t * (3 - 2 * t)
         position = turn.from + (turn.to - turn.from) * curve
         if (t === 1) {
           position = target = turn.to

@@ -6,6 +6,33 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'JARA IN THE PRESS', exact: true })).toBeInViewport()
 })
 
+test('narrow navigation translates one connected spread and curls only at sheet boundaries', async ({ page, isMobile }) => {
+  if (!isMobile) return
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.locator('.press-region').evaluate(region => scrollTo(0, region.getBoundingClientRect().top + scrollY))
+  const stage = page.locator('.press-stage')
+  const controls = page.getByRole('navigation', { name: 'Magazine navigation' })
+  const spine = () => stage.evaluate(el => parseFloat(el.style.getPropertyValue('--press-spine')))
+  const advance = async (name: 'Next page' | 'Previous page') => {
+    await controls.getByRole('button', { name }).click()
+    await expect(stage).toHaveAttribute('data-moving', 'true')
+    await expect(stage).toHaveAttribute('data-moving', 'false')
+  }
+  const start = await spine()
+  await advance('Next page')
+  const contents = await spine()
+  expect(contents).toBeGreaterThan(start + 200)
+  await advance('Next page')
+  const pageThree = await spine()
+  expect(pageThree).toBeLessThan(contents - 200)
+  await expect(controls.locator('output')).toHaveText('03 / 16')
+  await advance('Next page')
+  expect(await spine()).toBeGreaterThan(pageThree + 200)
+  await advance('Previous page')
+  expect(await spine()).toBeCloseTo(pageThree, 0)
+  expect(await stage.evaluate(el => getComputedStyle(el).transform)).toBe('none')
+})
+
 test('switches at 900 CSS pixels and preserves the leaf through a round trip', async ({ page }) => {
   const stage = page.locator('.press-stage')
   const nav = page.getByRole('navigation', { name: 'Magazine navigation' })
@@ -171,6 +198,13 @@ test('draws the turning sheet over the interface and ends on one closed cover', 
   await next.click()
   await expect(stage).toHaveAttribute('data-state', 'open')
   await expect(stage).toHaveAttribute('data-moving', 'false')
+  // Page 02 → 03 only translates the open spread on narrow screens.
+  // Page 03 → 04 is the first interior sheet curl.
+  if (isMobile) {
+    await next.click()
+    await expect(stage).toHaveAttribute('data-moving', 'true')
+    await expect(stage).toHaveAttribute('data-moving', 'false')
+  }
 
   const paper = (await page.locator('.press-slot-0').boundingBox())!
   const edge = (await page.getByRole('button', { name: 'Turn forward', exact: true }).boundingBox())!

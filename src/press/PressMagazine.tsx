@@ -67,6 +67,7 @@ export function PressMagazine() {
         </div>
         <h1 id="press-title">JARA IN THE PRESS</h1>
         <div ref={stage} className="press-stage" data-layout={mobile ? 'single' : 'spread'}
+          data-side={mobile && current[0] !== 16 && current[0] % 2 ? 'right' : 'left'}
           data-state={start ? 'front' : end ? 'back' : 'open'} data-moving={moving}>
           <canvas ref={canvas} aria-hidden="true" />
           <div className="press-overlay">

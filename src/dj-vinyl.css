@@ -66,3 +66,18 @@
 @media(min-width:741px){.dj-page .crate{margin-top:8%}}
 @media(max-width:740px){.dj-vinyl-dock{--floating-size:60px}}
 @media(max-width:700px){.dj-tattoos{inset:0 auto auto 50%;height:94%;width:auto}}
+
+/* Only the machined details rotate. Bevels and reflections belong to the housing. */
+.dj-rim{background:#1e1f1e;box-shadow:inset 0 2px 2px #858784,inset 0 -3px 4px #000,0 0 0 2px #282a29}
+.dj-rim::before{content:'';position:absolute;inset:1%;border-radius:50%;background:repeating-conic-gradient(#494b49 0deg 1deg,#1b1d1c 1deg 2deg);transform:rotate(var(--angle,0deg))}
+.dj-rim::after{inset:1%;background:linear-gradient(145deg,#fff2,transparent 40%,#0005);mask:radial-gradient(transparent 86%,#000 88%)}
+.dj-disc{box-shadow:none}
+.dj-wheel::after{mask:radial-gradient(circle closest-side,transparent 36%,#000 37%);box-shadow:0 0 0 2px #111,inset 0 2px 3px #ffffff44}
+.dj-wheel>.dj-spindle{z-index:1}
+.dj-knob-scale{background:none}
+.dj-knob-ticks{position:absolute;inset:0;width:100%;height:100%;stroke:#272727;stroke-width:1;pointer-events:none}
+.dj-label-info{inset:0;padding:11% 9%;align-content:space-between;transform:none;color:#fff3db;text-shadow:0 1px 3px #000,0 0 6px #000;font-family:Georgia,serif}
+.dj-label-info .dj-label-ink{position:absolute;inset:0;z-index:-1;filter:brightness(.63) saturate(.85) blur(2px);transform:scale(1.12)}
+.dj-label-info strong,.dj-label-info span{position:relative;transform:rotate(-17deg);font-size:clamp(6px,2.1cqw,13px)}
+.dj-label-info span{letter-spacing:.06em}
+.dj-label-info{isolation:isolate}

@@ -32,7 +32,7 @@ async function arc(page: Page, radius: number, from: number, to: number, touch: 
 }
 
 test('rim seeks precisely and vinyl scratches the decoded track in both directions', async ({ page, hasTouch }) => {
-  await page.route('**/*.mp3', route => route.request().resourceType() === 'fetch'
+  await page.route(/\.mp3(?:\?|$)/, route => route.request().resourceType() === 'fetch'
     ? route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav() })
     : route.continue())
   await page.goto('/poc/dj-vinyl-player')

@@ -36,6 +36,7 @@ const processor = `class ScratchProcessor extends AudioWorkletProcessor {
 export class DjScratch {
   private context?: AudioContext
   private node?: AudioWorkletNode
+  private worklet?: Promise<void>
   private buffer?: AudioBuffer
   private source = ''
   private generation = 0
@@ -46,15 +47,25 @@ export class DjScratch {
     this.source = url
     this.buffer = undefined
     this.stop()
-    const response = await fetch(url, { mode: 'cors' })
+    // Use a separate cache key from the media element's no-CORS/range requests.
+    const scratchUrl = new URL(url)
+    scratchUrl.searchParams.set('jara-scratch', '1')
+    const response = await fetch(scratchUrl, { mode: 'cors', cache: 'reload' })
     if (!response.ok) throw new Error('Audio source unavailable')
     const bytes = await response.arrayBuffer()
     this.context ??= new AudioContext()
     const decoded = await this.context.decodeAudioData(bytes)
     if (generation !== this.generation) return
-    if (!this.node) {
+    if (!this.worklet) {
       const objectUrl = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }))
-      try { await this.context.audioWorklet.addModule(objectUrl) } finally { URL.revokeObjectURL(objectUrl) }
+      this.worklet = this.context.audioWorklet.addModule(objectUrl).catch(error => {
+        this.worklet = undefined
+        throw error
+      }).finally(() => URL.revokeObjectURL(objectUrl))
+    }
+    await this.worklet
+    if (generation !== this.generation) return
+    if (!this.node) {
       this.node = new AudioWorkletNode(this.context, 'jara-scratch', { outputChannelCount: [2] })
       this.node.connect(this.context.destination)
     }

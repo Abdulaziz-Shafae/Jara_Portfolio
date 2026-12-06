@@ -293,3 +293,4 @@
   clip-path:polygon(5% 0,95% 0,100% 15%,100% 88%,95% 100%,5% 100%,0 88%,0 15%);
 }
 .dj-printed-art{position:absolute;inset:0 0 1.77%;width:100%;height:98.23%;border-radius:3.31% / 5%;overflow:hidden;pointer-events:none;mix-blend-mode:multiply;opacity:.64}
+.dj-printed-art{opacity:.84}.dj-printed-art img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}

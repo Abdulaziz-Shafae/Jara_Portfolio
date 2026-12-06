@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 664 435" color="#302f2d" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <title>POC 07 ornamental tattoo artwork — desktop</title>
+  <defs>
+    <g id="snake"><path stroke-width="11" d="M75 12C46-5 16 12 18 31S62 42 51 62 10 76 18 96 47 113 36 137 8 156 17 178 39 200 23 221"/><path stroke="#bbb9b2" stroke-width="6" d="M75 12C46-5 16 12 18 31S62 42 51 62 10 76 18 96 47 113 36 137 8 156 17 178 39 200 23 221"/><path d="M59 7Q70-2 85 8L93 13Q89 21 70 18L62 16M88 14l10-2 6 2m-6-2 5-4M76 8h2m-45 3 3 7m-11 0 5 5m-10 5 7 1m-2 8 4-4m11 10 4-5m8 9 7-2m-9 12 7 6m-17 3 4 8m-15-1 1 7m-13 3 7 3m-3 10 7-3m1 12 6-4m1 14 6 1m-8 11 7 4m-16 4 5 7m-14 3 7 4m-11 5 7 2m-3 9 6-2m2 13 6-2m0 12 7-1m-10 11 7 4m-14 7 4 4"/></g>
+    <g id="speaker"><path d="M41 8 75 2 86 13v30l-11 7-34-5zM29 45 75 39l14 14v36l-13 9-47-5zM4 61l25-6 9 9v26l-9 6-25-4zM75 2v39m1 14v43M41 8l34 4m-46 34 47 9M4 61l24 5v30"/><circle cx="58" cy="26" r="12"/><circle cx="58" cy="26" r="6"/><circle cx="54" cy="72" r="16"/><circle cx="54" cy="72" r="9"/><circle cx="16" cy="78" r="8"/><circle cx="16" cy="78" r="4"/><path d="m80 15 4 4m-4 3 4 4m-4 34 6 5m-6 3 6 5m-6 3 6 5"/></g>
+    <g id="scorpion"><path stroke-width="7" d="M47 57C24 48 21 32 31 19S57 8 68 18s4 23-5 25"/><path stroke="#c3c1bb" stroke-width="3.2" d="M47 57C24 48 21 32 31 19S57 8 68 18s4 23-5 25"/><path d="m60 45 8-2-4-5m-22 16c-8 4-9 17 0 23s18 2 22-6-5-20-13-19zm-5 8 22-4m-21 11 25-4m-21 10 17-4M39 60 25 53 14 59m24 7-16-2-10 10m29 0-15 3-9 12m45-31 14-10 10 4m-22 14 15-6 11 7m-27 5 16 0 9 9m-43-1-13 5-3 13c-14-10-10-23-2-25 8 2 13 12 6 21m23-15 13 5 6 11c12-13 7-22-1-23-8 4-9 14-3 20"/></g>
+    <g id="key"><path d="M45 47C16 50 12 22 26 18c2-23 31-22 38-5 17 0 24 26-3 31l-1 25 16 1v8H64v6h10v10H49V46z"/><path d="M40 34c-11-1-12-13-3-14 0-12 15-15 20-4 11-2 16 13 4 16zM54 50v39"/></g>
+    <g id="bird"><path d="M58 48Q32 61 12 40l21 1Q9 28 2 8c22 5 40 16 52 34 3-11 10-15 21-9l12 3-12 5C74 56 63 68 45 68l-19 12 6-14-11 2 13-11m-25-43 33 27m-29-16 25 17m-19-8 22 11m-10 6 19 3m21-18h1m7 9v27"/><circle cx="79" cy="85" r="12"/><path d="M67 85h24m-21-6h18m-17 12h16m-9-18q-10 12 0 24m2-24q10 12 0 24"/></g>
+    <g id="crown"><ellipse cx="50" cy="51" rx="39" ry="24" transform="rotate(-16 50 51)"/><ellipse cx="50" cy="51" rx="35" ry="18" transform="rotate(-16 50 51)"/><path d="m12 51-9-6 15-3-4-10 18 4 2-14 12 8 11-14 6 13 19-7-3 14 16 2-9 10 11 8-15 6 2 11-17-3-3 13-14-8-10 11-7-12-15 5 2-13-15-3 9-9m7 6 10-6m10 15 6-11m18 3 0-10m6-22-9 10m-20-8 4 8"/></g>
+    <g id="flower"><path d="M50 47C13 38 8 60 28 69c-7 20 12 29 24 7 15 23 38 9 28-7 21-2 23-27 1-30 3-18-17-25-29-8-12-23-33-16-33 0 0 8 12 16 31 16zM28 66Q8 64 3 85q18-3 29-12m43-34Q74 13 96 6l-5 22-12 12m-25 36q5 15-14 20l3-14"/><path d="m50 51 22-17m-23 21-13 8m18-7-2 15m6-16 15 8m-21-15-14-13m41-7 11-15M8 81l17-11"/><circle cx="54" cy="50" r="3"/></g>
+    <g id="rose"><path d="M52 16C42 4 28 12 27 25 9 25 6 45 19 54 9 70 32 85 48 73 62 92 83 77 76 63c19-4 20-23 5-32 1-17-19-23-29-15zM22 62Q5 60 2 81q20 2 33-6m28 4q15-7 34 11-22 8-34-3M40 74q-12 9-9 24 14-2 21-19"/><path d="M40 34c8-15 29-5 23 8-5 11-24 6-17-3 4-4 11-2 9 1m-28-16c-7 17 9 35 24 28m28-21c-1 18-11 26-27 27m-31-6c16-5 27 7 27 21m28-10c-8-9-17-8-24-5m-45 18 20-6m44 13 16 5"/></g>
+    <g id="butterfly"><path d="M49 49C33 13 11 9 6 16c-7 14 4 40 23 43-18 0-18 22-4 24 13 4 23-10 25-27 1 17 13 31 25 27 14-2 14-24-4-24 19-3 30-29 23-43-5-7-27-3-45 33zm1-4v28m-2-26-8-12m13 12 8-12"/><path d="M14 24q15 6 31 25M15 37l27 14M25 50l18 4M22 72l23-14m41-34Q71 30 55 49m30-12L58 51m17-1-18 4m21 18L55 58"/></g>
+    <g id="tiger"><path d="M23 32Q6 13 20 9q10-1 19 11C57 10 76 18 78 34l16 8-1 12-9 4 7 9-10 13-16-2-9 15-6-8-10 7-4-13-12 2 1-13-13-2 6-10-7-8zM24 19l7 11m50 11 10 4-9 5-9-3m9 10c-11-4-22 1-23 12l13-3 8 9m-8-8 3-7 3 8m-15 1 2 5m-9-37 14-4m-14 5 10 2m-8 7 8 4"/><path stroke-width="4" d="m43 22 16 8-22-2m0 7-16 9 15-3m0 8-15 10 17-5m0 8-8 11 17-7m5-20-8 10 9-3m-8-29 15 2"/><path d="m79 51 18 4m-18-1 16 7m-19-4 17 10"/></g>
+    <g id="headphones"><path d="M17 66V43C17 2 83 2 83 43v23h-8V44C75 13 25 13 25 44v22z"/><path d="M12 56c-14 6-10 38 6 40l15-3c12-7 8-37-4-39zm76 0c14 6 10 38-6 40l-15-3c-12-7-8-37 4-39z"/><ellipse cx="23" cy="76" rx="9" ry="15" transform="rotate(-14 23 76)"/><ellipse cx="77" cy="76" rx="9" ry="15" transform="rotate(14 77 76)"/><path d="m7 65 9-2m-9 8 7-1m80-5-9-2m9 8-7-1"/></g>
+    <g id="record"><g transform="rotate(-26 50 50)"><ellipse cx="50" cy="50" rx="47" ry="28"/><ellipse cx="50" cy="50" rx="41" ry="24"/><ellipse cx="50" cy="50" rx="34" ry="20"/><ellipse cx="50" cy="50" rx="27" ry="16"/><ellipse cx="50" cy="50" rx="19" ry="11"/><ellipse cx="50" cy="50" rx="3" ry="2"/><path d="M17 40 29 34m-10 10 12-6m37 24 13-7m-11 10 14-9"/></g></g>
+    <g id="hourglass"><path d="M24 5h52v9H24zm0 81h52v9H24zm5-72c0 18 4 26 17 35C34 60 30 65 29 86m42-72c0 18-4 26-17 35 12 11 16 16 17 37M23 14v72m54-72v72M33 25h34L51 43zM35 79l15-14 15 14zM50 49v7m0 4v1"/></g>
+    <g id="lighter"><path d="M19 53h50v42H19zM22 42h35v11H22zm36 4q19-3 24 2l-1 12-12 2v-9M24 61h40m-36 5v24m8-24v24m8-24v24m8-24v24M37 41C24 31 39 18 44 4c1 13 18 18 12 30-3 6-12 10-19 7zm6-2c-6-6 2-12 4-18 1 7 7 13-4 18"/></g>
+    <g id="star"><path fill="currentColor" d="M50 3C55 34 61 42 92 50 61 58 55 66 50 97 45 66 39 58 8 50 39 42 45 34 50 3Z"/><path stroke="#d5d2c8" d="M50 30v40M33 50h34"/></g>
+    <g id="curl"><path fill="currentColor" stroke="none" d="M0 29C23 1 51 36 79 14 91 5 96 2 100 0 91 17 81 33 56 32 35 31 20 13 0 29zm18 7c25-18 49 25 80-10C73 65 51 27 18 36z"/></g>
+  </defs>
+  <g id="perimeter">
+    <use href="#snake" transform="translate(7 12) rotate(0) scale(0.5 0.94)"/>
+    <use href="#speaker" transform="translate(151 15) rotate(0) scale(0.58 0.58)"/>
+    <use href="#scorpion" transform="translate(123 67) rotate(0) scale(0.36 0.36)"/>
+    <use href="#key" transform="translate(146 163) rotate(0) scale(0.14 0.14)"/>
+    <use href="#bird" transform="translate(448 11) rotate(0) scale(0.57 0.57)"/>
+    <use href="#crown" transform="translate(507 133) rotate(0) scale(0.27 0.27)"/>
+    <use href="#flower" transform="translate(492 268) rotate(0) scale(0.36 0.36)"/>
+    <use href="#rose" transform="translate(8 376) rotate(0) scale(0.53 0.53)"/>
+    <use href="#butterfly" transform="translate(68 389) rotate(0) scale(0.4 0.4)"/>
+    <use href="#tiger" transform="translate(142 328) rotate(0) scale(0.66 0.66)"/>
+    <use href="#headphones" transform="translate(452 325) rotate(0) scale(0.43 0.43)"/>
+    <use href="#record" transform="translate(499 328) rotate(0) scale(0.48 0.48)"/>
+    <use href="#hourglass" transform="translate(627 329) rotate(0) scale(0.3 0.3)"/>
+    <use href="#lighter" transform="translate(315 422) rotate(0) scale(0.12 0.12)"/>
+    <use href="#curl" transform="translate(73 10) rotate(0) scale(0.68 0.77)"/>
+    <use href="#curl" transform="translate(214 6) rotate(0) scale(0.83 0.41)"/>
+    <use href="#curl" transform="translate(346 5) rotate(0) scale(0.88 0.38)"/>
+    <use href="#curl" transform="translate(515 4) rotate(0) scale(1.06 0.51)"/>
+    <use href="#curl" transform="translate(661 132) rotate(90) scale(1.1 0.72)"/>
+    <use href="#curl" transform="translate(660 239) rotate(90) scale(1.02 0.61)"/>
+    <use href="#curl" transform="translate(22 230) rotate(90) scale(0.78 0.43)"/>
+    <use href="#curl" transform="translate(22 321) rotate(90) scale(0.49 0.39)"/>
+    <use href="#curl" transform="translate(111 414) rotate(0) scale(0.85 0.38)"/>
+    <use href="#curl" transform="translate(447 421) rotate(0) scale(0.53 0.36)"/>
+    <use href="#curl" transform="translate(548 420) rotate(0) scale(0.9 0.28)"/>
+    <use href="#curl" transform="translate(193 370) rotate(90) scale(0.28 0.5)"/>
+    <use href="#star" transform="translate(106 21) rotate(0) scale(0.13 0.13)"/>
+    <use href="#star" transform="translate(120 52) rotate(0) scale(0.1 0.1)"/>
+    <use href="#star" transform="translate(22 111) rotate(0) scale(0.13 0.13)"/>
+    <use href="#star" transform="translate(17 220) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(140 237) rotate(0) scale(0.1 0.1)"/>
+    <use href="#star" transform="translate(13 305) rotate(0) scale(0.1 0.1)"/>
+    <use href="#star" transform="translate(111 398) rotate(0) scale(0.13 0.13)"/>
+    <use href="#star" transform="translate(199 403) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(219 367) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(427 365) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(476 397) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(487 318) rotate(0) scale(0.09 0.09)"/>
+    <use href="#star" transform="translate(514 207) rotate(0) scale(0.1 0.1)"/>
+    <use href="#star" transform="translate(631 248) rotate(0) scale(0.13 0.13)"/>
+    <use href="#star" transform="translate(643 145) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(649 77) rotate(0) scale(0.1 0.1)"/>
+    <use href="#star" transform="translate(499 4) rotate(0) scale(0.12 0.12)"/>
+    <use href="#star" transform="translate(613 346) rotate(0) scale(0.13 0.13)"/>
+    <use href="#star" transform="translate(641 417) rotate(0) scale(0.1 0.1)"/>
+  </g>
+</svg>

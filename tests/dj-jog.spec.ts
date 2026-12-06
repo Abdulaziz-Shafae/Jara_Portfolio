@@ -14,6 +14,7 @@ function wav() {
 }
 
 async function arc(page: Page, radius: number, from: number, to: number, touch: boolean) {
+  await page.locator('.dj-wheel').scrollIntoViewIfNeeded()
   const box = (await page.locator('.dj-wheel').boundingBox())!
   const x = (angle: number) => box.x + box.width / 2 + Math.cos(angle) * box.width / 2 * radius
   const y = (angle: number) => box.y + box.height / 2 + Math.sin(angle) * box.height / 2 * radius

@@ -40,6 +40,7 @@ export function DjVinylPage() {
   const sampleFiles = useRef<(File | null)[]>([null, null, null, null])
   const sampleBuffers = useRef<(AudioBuffer | null)[]>([null, null, null, null])
   const sampleContext = useRef<AudioContext>(null)
+  const padOutput = useRef<DynamicsCompressorNode>(null)
   const wheel = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; zone: 'scratch' | 'seek'; angle: number; x: number; y: number; time: number; at: number; lastSeek: number; wasPlaying: boolean }>(null)
   const releaseId = useRef(0)
@@ -154,11 +155,18 @@ export function DjVinylPage() {
     try {
       sampleContext.current ??= new AudioContext()
       await sampleContext.current.resume()
+      if (!padOutput.current) {
+        padOutput.current = sampleContext.current.createDynamicsCompressor()
+        padOutput.current.threshold.value = -9
+        padOutput.current.ratio.value = 12
+        padOutput.current.attack.value = .002
+        padOutput.current.connect(sampleContext.current.destination)
+      }
       if (!file) {
         const context = sampleContext.current, now = context.currentTime
         const gain = context.createGain()
-        gain.connect(context.destination)
-        gain.gain.setValueAtTime(player.volume * .65, now)
+        gain.connect(padOutput.current)
+        gain.gain.setValueAtTime(Math.max(.001, player.volume * [1, 1.45, 1.65, 1.35][slot]), now)
         gain.gain.exponentialRampToValueAtTime(.001, now + (slot === 0 ? .34 : slot === 1 ? .19 : slot === 2 ? .09 : .23))
         if (slot === 0) {
           const tone = context.createOscillator()
@@ -178,9 +186,9 @@ export function DjVinylPage() {
           if (slot === 3) {
             const second = context.createGain()
             second.gain.setValueAtTime(0, now)
-            second.gain.setValueAtTime(player.volume * .42, now + .045)
+            second.gain.setValueAtTime(Math.max(.001, player.volume * .85), now + .045)
             second.gain.exponentialRampToValueAtTime(.001, now + .18)
-            filter.connect(second).connect(context.destination)
+            filter.connect(second).connect(padOutput.current)
           }
         }
         return
@@ -191,10 +199,12 @@ export function DjVinylPage() {
       source.connect(gain).connect(sampleContext.current.destination); source.start()
     } catch { setStatus('This sample could not be decoded.') }
   }
-  return <main className="dj-page"><BackToLab />
+  return <main className="dj-page" data-section={section}><BackToLab />
     <nav className="dj-nav" aria-label="POC 07 pages">{(['deck', 'fashion', 'press'] as const).map(item => <button key={item} aria-current={section === item ? 'page' : undefined} onClick={() => navigate(item)}>{item}</button>)}</nav>
-    <header className="dj-heading"><span>JARA INTERACTIVE LAB / 07</span><h1>{section === 'deck' ? 'DJ Vinyl Player' : section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1><p>{section === 'deck' ? 'One deck. Your music, in your hands.' : 'Keep the record playing as you explore.'}</p></header>
-    {section === 'deck' ? <div className="dj-shell" data-expanded={expanded}>
+    {section === 'deck' ? <section className="music" aria-labelledby="dj-music-title">
+      <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr /></div>
+      <header className="title"><h1 id="dj-music-title">MUSIC</h1><p>Produced and creative-directed by Jara.</p></header>
+      <div className="stage"><div className="left-column dj-shell" data-expanded={expanded}>
       <div className="dj-deck" data-power={power}>
         <div className="dj-body" /><div className="dj-tattoo-mask"><img className="dj-tattoos" src={asset('f9716.png')} alt="" /></div>
         <div className="dj-left-bank">
@@ -211,7 +221,17 @@ export function DjVinylPage() {
         <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><button className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></button><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
       </div>
       <button className="dj-minimize" onClick={() => setExpanded(false)}>Minimize controller ↓</button>
-    </div> : <section className="dj-feature"><img src={section === 'fashion' ? '/lab/tattoo-glow.webp' : '/lab/press-magazine.webp'} alt={section === 'fashion' ? 'JARA tattoo artwork' : 'JARA press magazine'} /></section>}
+      </div><section className="crate" aria-label="Record collection">
+        <h2>THE CRATE <span>· 06 RECORDS</span></h2>
+        <div className="slots">{tracks.map((track, slot) => <button key={track.title} className="slot"
+          data-empty={slot === index} aria-current={slot === index ? 'true' : undefined}
+          onClick={() => slot === index ? setExpanded(true) : select(slot)}>
+          <span className="slot-circle dj-crate-record">{slot !== index && <img src={asset(track.artwork)} alt="" />}</span>
+          <span className="slot-title">{track.title}</span>
+        </button>)}</div>
+      </section></div>
+    </section> : <><header className="dj-heading"><h1>{section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1></header>
+      <section className="dj-feature"><img src={section === 'fashion' ? '/lab/tattoo-glow.webp' : '/lab/press-magazine.webp'} alt={section === 'fashion' ? 'JARA tattoo artwork' : 'JARA press magazine'} /></section></>}
     <aside className="dj-mini"><img src={asset(current.artwork)} alt="" /><div><strong>{displayTitle(current)}</strong><div className="dj-mini-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div></div><button aria-label="Previous track" onClick={() => step(-1)}>⏮</button><button aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</button><button aria-label="Next track" onClick={() => step(1)}>⏭</button><button aria-label="Expand controller" onClick={() => { if (section !== 'deck') navigate('deck'); setExpanded(true) }}>⤢</button></aside>
     {status && <p className="dj-status" role="status">{status}</p>}
   </main>

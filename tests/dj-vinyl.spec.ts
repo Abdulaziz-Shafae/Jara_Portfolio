@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test('isolated DJ deck responds to controls and mini player', async ({ page }) => {
   await page.goto('/poc/dj-vinyl-player')
-  await expect(page.getByRole('heading', { name: 'DJ Vinyl Player.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'MUSIC', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Record collection' }).getByRole('button')).toHaveCount(6)
   await expect(page.locator('.dj-tattoos')).toHaveAttribute('src', '/music/f9716.png')
   await expect(page.locator('.tonearm')).toHaveCount(0)
   await page.getByRole('button', { name: 'View' }).click()

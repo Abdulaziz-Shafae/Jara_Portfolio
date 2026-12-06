@@ -35,6 +35,24 @@ function polar(event: PointerEvent<HTMLElement>) {
 }
 function wrap(delta: number) { return Math.atan2(Math.sin(delta), Math.cos(delta)) }
 
+function vinylReflection(surface: HTMLElement, deck: DOMRect, x: number, y: number, width: number, tilt = 0, mix = 1) {
+  // The lamp is fixed above and to the left of the platter in deck coordinates.
+  const dx = (x - deck.left - deck.width * .18) / deck.width
+  const dy = (y - deck.top + deck.width * .18) / deck.width
+  const distance = Math.hypot(dx, dy)
+  const incidence = Math.atan2(dy, dx)
+  const scale = width / (deck.width * .9)
+  const center = 43 - Math.tanh(dx * .6) * 13 + tilt * 11
+  const spread = 8 + 6 * scale + Math.abs(tilt) * 7 + Math.min(distance, 3) * 2
+  const strength = .17 / (1 + distance * .33) * (1 - Math.abs(tilt) * .18)
+  const angle = 79 + incidence * 180 / Math.PI * .52 + tilt * 24
+  surface.style.setProperty('--vinyl-reflection', `linear-gradient(${angle}deg,
+    transparent ${center - spread}%, rgb(226 230 233 / ${strength}) ${center}%,
+    transparent ${center + spread}%, transparent ${78 - spread / 2}%,
+    rgb(220 226 230 / ${strength * .32}) 80%, transparent ${Math.min(100, 86 + spread / 2)}%)`)
+  surface.style.setProperty('--vinyl-reflection-hole', `${40 - 4 * mix}%`)
+}
+
 function HardwareButton({ children, ...props }: ComponentProps<'button'>) {
   return <button type="button" {...props}><span className="dj-button-cap">{children}</span></button>
 }
@@ -143,6 +161,25 @@ export function DjVinylPage() {
     setFlying(null)
   }, [section, index, ejected])
   useEffect(() => () => { transfer.current?.kill() }, [])
+  useLayoutEffect(() => {
+    const platter = wheel.current
+    const stage = transferLayer.current?.parentElement
+    if (!platter || !stage) return
+    function paintRestingRecords() {
+      const deck = platter!.getBoundingClientRect()
+      vinylReflection(platter!, deck, deck.left + deck.width / 2, deck.top + deck.height / 2, deck.width * .9)
+      for (const slot of crateSlots.current) {
+        if (!slot) continue
+        const rect = slot.getBoundingClientRect()
+        vinylReflection(slot, deck, rect.left + rect.width / 2, rect.top + rect.height / 2, rect.width, 0, 0)
+      }
+    }
+    paintRestingRecords()
+    const observer = new ResizeObserver(paintRestingRecords)
+    observer.observe(stage)
+    observer.observe(platter)
+    return () => observer.disconnect()
+  }, [section])
 
   useLayoutEffect(() => {
     if (pendingPlayback.current === null || pendingPlayback.current !== mounted || flying !== null) return
@@ -175,6 +212,8 @@ export function DjVinylPage() {
         layer!.style.setProperty('--flight-position', `translate3d(${x - width / 2}px,${y - width / 2}px,0) scale(${width / 332})`)
         layer!.style.setProperty('--flight-angle', `${angle}deg`)
         layer!.style.setProperty('--flight-mix', String(ontoDeck ? mix : 1 - mix))
+        const tilt = Math.sin(mix * Math.PI) * (ontoDeck ? .55 : -.55)
+        vinylReflection(layer!, platter!.getBoundingClientRect(), x + base.left, y + base.top, width, tilt, ontoDeck ? mix : 1 - mix)
       }
       sequence.call(() => {
         paint()
@@ -427,6 +466,7 @@ export function DjVinylPage() {
             </div>
           </div></div>}
           </div>
+          {mounted !== null && <div className="dj-record-reflection dj-mounted-reflection" aria-hidden="true" />}
           <div className="dj-spindle" />
         </div>
         <div className="dj-display"><div className="dj-screen"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><TrackMarquee title={displayTitle(current)} /></button>
@@ -460,7 +500,7 @@ export function DjVinylPage() {
           data-empty={slot === mounted} aria-current={slot === index && !ejected ? 'true' : undefined}
           onClick={() => slot === mounted ? wheel.current?.scrollIntoView({ block: 'center' }) : select(slot)}>
           <span className="slot-circle dj-crate-record" data-flying={slot === flying} ref={node => { crateSlots.current[slot] = node }}>
-            {slot !== mounted && slot !== flying && <img src={asset(track.artwork)} alt="" />}
+            {slot !== mounted && slot !== flying && <><img src={asset(track.artwork)} alt="" /><span className="dj-record-reflection" aria-hidden="true" /></>}
           </span>
           <span className="slot-title">{track.title}</span>
         </button>)}</div>
@@ -470,6 +510,7 @@ export function DjVinylPage() {
           <div className="dj-flight-face"><div className="dj-flight-crate" /><div className="dj-flight-vinyl" />
             <img src={asset(tracks[flying].artwork)} alt="" />
           </div>
+          <div className="dj-record-reflection" />
         </div>}
       </div></div>
     </section> : <><header className="dj-heading"><h1>{section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1></header>

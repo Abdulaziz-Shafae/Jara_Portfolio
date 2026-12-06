@@ -257,3 +257,24 @@
   box-shadow:inset 1px 2px 2px #0d0e0c,inset -1px -1px 1px #66675f;
 }
 .dj-crate-record[data-flying=true]{background:none;box-shadow:none}
+
+/* One reflection layer, with lighting sampled independently of the rotating art. */
+.dj-wheel::after{background:none}
+.dj-record-reflection{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  pointer-events:none;
+  background:var(--vinyl-reflection,none);
+  mask:radial-gradient(circle closest-side,transparent var(--vinyl-reflection-hole,36%),#000 calc(var(--vinyl-reflection-hole,36%) + 1%),#000 98%,transparent 100%);
+}
+.dj-mounted-reflection{inset:5%}
+.dj-deck button[aria-label=Repeat][aria-pressed=true] .dj-button-cap{color:#eee}
+.dj-deck button[aria-label=Repeat] .dj-button-cap b{
+  transition:color 250ms ease,text-shadow 250ms ease;
+  text-shadow:none;
+}
+.dj-deck button[aria-label=Repeat][aria-pressed=true] .dj-button-cap b{
+  color:#a9dbab;
+  text-shadow:0 0 6px #8af49a90;
+}

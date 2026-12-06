@@ -13,9 +13,11 @@ const order = listeningOrder
 const basePath = '/poc/dj-vinyl-player'
 function currentSection() { return location.pathname.endsWith('/fashion') ? 'fashion' : location.pathname.endsWith('/press') ? 'press' : 'deck' }
 const defaultPads = ['KICK', 'SNARE', 'HAT', 'FX']
-function angle(event: PointerEvent<HTMLElement>) {
+function polar(event: PointerEvent<HTMLElement>) {
   const box = event.currentTarget.getBoundingClientRect()
-  return Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2)
+  const x = event.clientX - box.left - box.width / 2
+  const y = event.clientY - box.top - box.height / 2
+  return { angle: Math.atan2(y, x), radius: Math.hypot(x, y) / (box.width / 2), x: event.clientX, y: event.clientY, diameter: box.width }
 }
 function wrap(delta: number) { return Math.atan2(Math.sin(delta), Math.cos(delta)) }
 
@@ -32,13 +34,15 @@ export function DjVinylPage() {
   const [picker, setPicker] = useState(false)
   const [tempo, setTempo] = useState(player.playbackRate)
   const [status, setStatus] = useState('')
+  const [scratchReady, setScratchReady] = useState(false)
   const [section, setSection] = useState(currentSection)
   const [pads, setPads] = useState<string[]>(defaultPads)
   const sampleFiles = useRef<(File | null)[]>([null, null, null, null])
   const sampleBuffers = useRef<(AudioBuffer | null)[]>([null, null, null, null])
   const sampleContext = useRef<AudioContext>(null)
   const wheel = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: number; zone: 'scratch' | 'seek'; angle: number; time: number; at: number; wasPlaying: boolean }>(null)
+  const drag = useRef<{ id: number; zone: 'scratch' | 'seek'; angle: number; x: number; y: number; time: number; at: number; lastSeek: number; wasPlaying: boolean }>(null)
+  const releaseId = useRef(0)
   const rotation = useRef(0)
   const speed = useRef(0)
   const lastFrame = useRef(0)
@@ -68,7 +72,13 @@ export function DjVinylPage() {
     return () => { unsubscribe(); cancelAnimationFrame(animationFrame) }
   }, [power, repeat])
 
-  useEffect(() => { void scratch.prepare(current.audio).catch(() => setStatus('Scratch needs CORS access to the original audio source.')) }, [current.audio])
+  useEffect(() => {
+    let cancelled = false
+    setScratchReady(false)
+    void scratch.prepare(current.audio).then(() => { if (!cancelled) { setScratchReady(scratch.ready); setStatus('') } })
+      .catch(() => { if (!cancelled) setStatus('Scratch needs CORS access to the original audio source.') })
+    return () => { cancelled = true }
+  }, [current.audio])
   useEffect(() => { const back = () => setSection(currentSection()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
   function navigate(next: 'deck' | 'fashion' | 'press') {
     history.pushState(null, '', next === 'deck' ? basePath : basePath + '/' + next)
@@ -77,6 +87,7 @@ export function DjVinylPage() {
   }
 
   function select(next: number) {
+    releaseId.current++
     player.setScratchMuted(false); scratch.stop(); player.load(tracks[next]); setIndex(next); setPicker(false)
     setPosition(0); setDuration(0); setStatus('')
     if (power) void player.play().catch(() => setStatus('Audio could not start.'))
@@ -89,29 +100,38 @@ export function DjVinylPage() {
   }
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!power || event.button !== 0 || !event.isPrimary) return
-    const bounds = event.currentTarget.getBoundingClientRect()
-    const radius = Math.hypot(event.clientX - bounds.left - bounds.width / 2, event.clientY - bounds.top - bounds.height / 2) / (bounds.width / 2)
-    if (radius < .3) return
-    const zone = radius > .85 ? 'seek' : 'scratch'
+    const point = polar(event)
+    if (point.radius < .31 || point.radius > 1) return
+    const zone = point.radius >= .85 ? 'seek' : 'scratch'
+    releaseId.current++
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { id: event.pointerId, zone, angle: angle(event), time: player.time, at: performance.now(), wasPlaying: !player.paused }
+    event.currentTarget.dataset.jogMode = zone
+    drag.current = { id: event.pointerId, zone, angle: point.angle, x: point.x, y: point.y, time: player.time, at: performance.now(), lastSeek: 0, wasPlaying: !player.paused }
     if (zone === 'scratch') {
-      if (scratch.ready) { player.setScratchMuted(true); void scratch.start(player.time, player.volume).catch(() => { player.setScratchMuted(false); setStatus('Scratch audio could not start.') }) }
+      if (scratch.ready) { player.setScratchMuted(true); void scratch.start(player.time).catch(() => { player.setScratchMuted(false); setStatus('Scratch audio could not start.') }) }
       else setStatus('Scratch audio is still loading or the source blocks CORS.')
     }
   }
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     const active = drag.current
     if (!active || active.id !== event.pointerId) return
-    const next = angle(event), delta = wrap(next - active.angle), now = performance.now()
-    active.angle = next
+    const point = polar(event), now = performance.now()
+    let delta = point.radius > .24 ? wrap(point.angle - active.angle) : 0
+    delta = Math.max(-.32, Math.min(.32, delta))
+    // Near the left or right side, a horizontal hand motion is radial; keep it useful for scratching.
+    if (active.zone === 'scratch' && Math.abs(delta) < .012 && Math.abs(point.x - active.x) > 1) {
+      delta = Math.max(-.12, Math.min(.12, (point.x - active.x) / point.diameter * Math.PI))
+    }
+    if (Math.abs(delta) < .002) return
+    active.angle = point.angle; active.x = point.x; active.y = point.y
     rotation.current += delta * 180 / Math.PI
-    // One revolution spans 1.8 seconds, matching 33⅓ RPM.
-    active.time = Math.max(0, Math.min(player.duration || Infinity, active.time + delta / (Math.PI * 2) * 1.8))
+    const secondsPerTurn = active.zone === 'scratch' ? 1.8 : Math.min(30, Math.max(12, player.duration / 6))
+    const seconds = delta / (Math.PI * 2) * secondsPerTurn
+    active.time = Math.max(0, Math.min(player.duration || Infinity, active.time + seconds))
     if (active.zone === 'scratch' && scratch.ready) {
-      const rate = Math.max(-4, Math.min(4, delta / (Math.PI * 2) * 1.8 / Math.max(.008, (now - active.at) / 1000)))
-      scratch.move(active.time, rate, player.volume)
-    } else if (active.zone === 'seek') player.seek(active.time)
+      const velocity = seconds / Math.max(.008, (now - active.at) / 1000)
+      scratch.move(active.time, velocity, player.volume)
+    } else if (active.zone === 'seek' && now - active.lastSeek > 45) { player.seek(active.time); active.lastSeek = now }
     active.at = now
     setPosition(active.time)
   }
@@ -119,9 +139,15 @@ export function DjVinylPage() {
     const active = drag.current
     if (!active || active.id !== event.pointerId) return
     drag.current = null
-    scratch.stop(); player.setScratchMuted(false)
-    player.seek(active.time)
-    setPosition(player.time)
+    event.currentTarget.dataset.jogMode = 'idle'
+    const release = ++releaseId.current
+    scratch.stop()
+    void player.seekAndWait(active.time).then(async () => {
+      if (release !== releaseId.current || drag.current) return
+      if (active.wasPlaying && player.paused && !player.ended) await player.play().catch(() => setStatus('Audio could not resume.'))
+      player.setScratchMuted(false)
+      setPosition(player.time)
+    })
   }
   async function triggerPad(slot: number) {
     const file = sampleFiles.current[slot]
@@ -140,10 +166,10 @@ export function DjVinylPage() {
     <header className="dj-heading"><span>JARA INTERACTIVE LAB / 07</span><h1>{section === 'deck' ? 'DJ Vinyl Player' : section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1><p>{section === 'deck' ? 'One deck. Your music, in your hands.' : 'Keep the record playing as you explore.'}</p></header>
     {section === 'deck' ? <div className="dj-shell" data-expanded={expanded}>
       <div className="dj-deck" data-power={power}>
-        <div className="dj-body" /><img className="dj-tattoos" src={asset('f9716.png')} alt="" />
+        <div className="dj-body" /><div className="dj-tattoo-mask"><img className="dj-tattoos" src={asset('f9716.png')} alt="" /></div>
         <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button><div className="dj-timing">{time(position)} / {time(duration)}</div><div className="dj-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div>
           {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
-        <div className="dj-wheel" ref={wheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Jog wheel: drag vinyl to scratch, outer rim to seek">
+        <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.zone ?? 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Jog wheel: drag vinyl to scratch, outer rim to seek">
           <div className="dj-rim" /><div className="dj-disc"><div className="dj-grooves" /><div className="dj-label">{info ? <div className="dj-label-info"><strong>{displayTitle(current)}</strong><span>{time(position)} / {time(duration)}</span></div> : <img src={asset(current.artwork)} alt={displayTitle(current) + ' cover'} />}</div><div className="dj-spindle" /></div></div>
         <div className="dj-controls"><div className="dj-power"><button className="dj-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>POWER</button><i data-on={power} /></div>
           <div className="dj-knob-wrap"><VolumeKnob style={{ position: 'relative', width: 58, height: 58 }} volume={volume} onChange={value => { player.setVolume(value); setVolume(value) }} /><span>VOLUME</span></div>

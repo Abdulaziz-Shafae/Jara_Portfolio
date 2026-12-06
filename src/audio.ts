@@ -125,6 +125,16 @@ class Playback {
     if (this.duration > 0) this.media.currentTime = Math.max(0, Math.min(time, this.duration))
   }
 
+  async seekAndWait(time: number) {
+    this.seek(time)
+    if (!this.media.seeking) return
+    await new Promise<void>(resolve => {
+      const done = () => { clearTimeout(timeout); this.media.removeEventListener('seeked', done); resolve() }
+      const timeout = setTimeout(done, 350)
+      this.media.addEventListener('seeked', done, { once: true })
+    })
+  }
+
   seekToGroove(progress: number) {
     this.grooveSeek?.done()
     let done!: () => void

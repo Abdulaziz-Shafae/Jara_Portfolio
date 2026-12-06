@@ -57,24 +57,72 @@ function HardwareButton({ children, ...props }: ComponentProps<'button'>) {
   return <button type="button" {...props}><span className="dj-button-cap">{children}</span></button>
 }
 
-const deckArtwork = [
-  ['snake', '65 45 244 350'],
-  ['speaker', '388 44 190 179'],
-  ['bird', '952 38 267 288'],
-  ['flower', '1116 531 250 231'],
-  ['flourish', '54 350 139 443'],
-  ['star', '1093 28 34 57'],
-  ['headphones', '930 704 178 196'],
-  ['record', '1108 760 195 151'],
-  ['curve', '1030 920 355 75'],
-] as const
-
 function DeckArtwork() {
-  return <div className="dj-printed-art" aria-hidden="true">
-    {deckArtwork.map(([motif, crop]) => <svg key={motif} className={`dj-print-${motif}`} viewBox={crop}>
-      <image href={asset('dj-tattoo-frame.png')} width="1536" height="1024" />
-    </svg>)}
-  </div>
+  const artwork = useRef<SVGSVGElement>(null)
+  const [layout, setLayout] = useState({ width: 0, height: 0, gaps: [] as { x: number; y: number; width: number; height: number; rx: number }[] })
+  useLayoutEffect(() => {
+    const svg = artwork.current!
+    const deck = svg.parentElement!
+    const controls = [...deck.querySelectorAll('.dj-power,.dj-knob-wrap,.dj-left-actions button,.dj-display,.dj-tempo,.dj-transport button,.dj-pads button')]
+    const measure = () => {
+      const bounds = svg.getBoundingClientRect()
+      const gaps = controls.map(control => {
+        const rect = control.getBoundingClientRect()
+        const spacing = 3
+        return {
+          x: rect.left - bounds.left - spacing, y: rect.top - bounds.top - spacing,
+          width: rect.width + 2 * spacing, height: rect.height + 2 * spacing,
+          rx: control.matches('.dj-power,.dj-knob-wrap') ? rect.width * .4 : 6,
+        }
+      })
+      setLayout({ width: bounds.width, height: bounds.height, gaps })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(deck)
+    controls.forEach(control => observer.observe(control))
+    measure()
+    return () => observer.disconnect()
+  }, [])
+  const { width, height, gaps } = layout
+  const tall = height > width * 1.4
+  const source = asset('dj-tattoo-frame.png')
+  function group(crop: string, x: number, y: number, size: number, anchor = 'xMinYMin') {
+    const [, , w, h] = crop.split(' ').map(Number)
+    return <svg x={width * x} y={height * y} width={width * size} height={width * size * h / w}
+      viewBox={crop} preserveAspectRatio={anchor + ' meet'} overflow="hidden">
+      <image href={source} width="1536" height="1024" />
+    </svg>
+  }
+  return <svg className="dj-printed-art" ref={artwork} aria-hidden="true">
+    <defs>
+      <mask id="dj-art-hardware-clearance" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
+        <rect width={width} height={height} fill="white" />
+        {gaps.map((gap, index) => <rect key={index} {...gap} fill="black" />)}
+      </mask>
+    </defs>
+    {width > 0 && <g mask="url(#dj-art-hardware-clearance)">
+      {tall ? <>
+        {group('45 24 1447 194', .01, .004, .98)}
+        {group('45 155 325 645', .005, .05, .24)}
+        {group('947 38 271 285', .775, .135, .2)}
+        {group('1110 346 380 426', .79, .31, .21)}
+        {group('49 369 149 437', .005, .29, .14)}
+        {group('49 491 148 314', .005, .49, .145)}
+        {group('1361 270 130 682', .905, .47, .09)}
+        {group('54 731 655 269', .01, .631, .53)}
+        {group('807 705 679 291', .46, .723, .53)}
+        {group('715 807 90 153', .46, .881, .085)}
+        {group('246 929 1138 71', .12, .965, .77)}
+      </> : <>
+        <image href={source} width={width * 1.035} height={height * 1.035}
+          x={-width * .0175} y={-height * .0175} preserveAspectRatio="xMidYMid meet" />
+        {group('207 239 158 199', .183, .163, .047)}
+        {group('224 442 74 158', .224, .515, .021)}
+        {group('1115 342 207 147', .767, .325, .054)}
+        {group('715 807 90 153', .494, .962, .014)}
+      </>}
+    </g>}
+  </svg>
 }
 
 function TrackMarquee({ title }: { title: string }) {

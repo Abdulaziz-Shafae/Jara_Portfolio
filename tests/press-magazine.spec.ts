@@ -33,6 +33,54 @@ test('narrow navigation translates one connected spread and curls only at sheet 
   expect(await stage.evaluate(el => getComputedStyle(el).transform)).toBe('none')
 })
 
+test('cover shadow caster stays outside the canvas while opening and closing on a high-density phone', async ({ page, browser, isMobile }) => {
+  if (!isMobile) return
+  const context = await browser.newContext({ viewport: { width: 390, height: 740 },
+    deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+  try {
+    const phone = await context.newPage()
+    await phone.goto(page.url())
+    await phone.locator('.press-region').evaluate(region => scrollTo(0, region.getBoundingClientRect().top + scrollY))
+    const stage = phone.locator('.press-stage')
+    const controls = phone.getByRole('navigation', { name: 'Magazine navigation' })
+    const pixel = () => stage.locator('canvas').evaluate(canvas => {
+      const stage = canvas.parentElement!.getBoundingClientRect()
+      const bounds = canvas.getBoundingClientRect()
+      const x = Math.round((stage.left + 20 - bounds.left) * canvas.width / bounds.width)
+      const y = Math.round((stage.top + stage.height / 2 - bounds.top) * canvas.height / bounds.height)
+      return [...canvas.getContext('2d')!.getImageData(x, y, 1, 1).data]
+    })
+    const dragHalfway = async (backward: boolean) => {
+      const edge = phone.getByRole('button', { name: backward ? 'Turn backward' : 'Open magazine' })
+      const box = (await edge.boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + box.height * .8
+      await phone.mouse.move(x, y)
+      await phone.mouse.down()
+      await phone.mouse.move(x + (backward ? 177 : -177), y, { steps: 12 })
+      await expect(stage).toHaveAttribute('data-moving', 'true')
+      await expect.poll(() => stage.evaluate(el => parseFloat(el.style.getPropertyValue('--press-spine'))))
+        .toBeGreaterThan(140)
+      expect((await pixel())[3]).toBe(0)
+      await phone.mouse.up()
+      await expect(stage).toHaveAttribute('data-moving', 'false')
+    }
+    await dragHalfway(false)
+    if (await controls.locator('output').textContent() !== '02 / 16') {
+      await controls.getByRole('button', { name: 'Table of Contents' }).click()
+      await expect(controls.locator('output')).toHaveText('02 / 16')
+      await expect(stage).toHaveAttribute('data-moving', 'false')
+    }
+    await dragHalfway(true)
+    if (await controls.locator('output').textContent() !== 'Cover / 16') {
+      await controls.getByRole('button', { name: 'Front cover' }).click()
+      await expect(controls.locator('output')).toHaveText('Cover / 16')
+      await expect(stage).toHaveAttribute('data-moving', 'false')
+    }
+    await dragHalfway(false)
+  } finally { await context.close() }
+})
+
 test('switches at 900 CSS pixels and preserves the leaf through a round trip', async ({ page }) => {
   const stage = page.locator('.press-stage')
   const nav = page.getByRole('navigation', { name: 'Magazine navigation' })

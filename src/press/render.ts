@@ -120,14 +120,17 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement,
       ctx.shadowColor = 'rgba(4,7,30,' + clamp(settings.shadow * .42) + ')'
       ctx.shadowBlur = (closed ? 13 : 10) * settings.softness * dpr
       ctx.shadowOffsetY = (closed ? 6 : 4) * dpr
-      // Offset the source shape offscreen and bring only its shadow back.
-      ctx.shadowOffsetX = (width + 24) * dpr
-      ctx.translate(-width - 24, 0)
-      ctx.fillStyle = '#514942'
-      ctx.beginPath()
       const depth = Math.max(...edges.map(edge => edge.depth))
       const first = edges[0]
       const last = edges[edges.length - 1]
+      // The right leaf can extend past the narrow canvas. Move the shadow
+      // caster beyond its actual outer edge so its brown fill never re-enters
+      // the visible left side during cover opening or closing.
+      const shadowShift = Math.max(width, last.x + w) + 24
+      ctx.shadowOffsetX = shadowShift * dpr
+      ctx.translate(-shadowShift, 0)
+      ctx.fillStyle = '#514942'
+      ctx.beginPath()
       const radius = w * cornerRatio(first.page)
       ctx.roundRect(first.x + inset, y, last.x + w - first.x - inset * 2, h + depth,
         [first.page % 2 ? 0 : radius, last.page % 2 ? radius : 0, last.page % 2 ? radius : 0, first.page % 2 ? 0 : radius])

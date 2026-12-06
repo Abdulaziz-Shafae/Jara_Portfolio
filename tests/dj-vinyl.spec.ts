@@ -99,9 +99,46 @@ test('all crate transfers land and titles remain within the screen', async ({ pa
     await expect(title).toHaveAttribute('data-marquee', String(overflows))
   }
   await page.getByRole('button', { name: 'View' }).click()
-  const lcd = page.locator('.dj-label-stationary')
-  await expect(lcd).toHaveCSS('transform', 'none')
-  expect(await lcd.evaluate(el => !!el.closest('.dj-disc'))).toBe(false)
+  await expect(page.locator('.dj-disc .dj-lcd')).toBeVisible()
+})
+
+test('vinyl taps toggle playback and crate playback waits for the mounted record', async ({ page, hasTouch }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play
+    const mounts: (string | null)[] = []
+    Object.assign(window, { playMounts: mounts })
+    HTMLMediaElement.prototype.play = function () {
+      mounts.push(document.querySelector('.dj-disc[data-mounted=true] .dj-label img')?.getAttribute('src') ?? null)
+      return play.call(this)
+    }
+  })
+  await page.goto('/poc/dj-vinyl-player')
+  const wheel = page.locator('.dj-wheel')
+  const transport = page.locator('.dj-transport')
+  const play = transport.getByRole('button', { name: 'Play', exact: true })
+  const pause = transport.getByRole('button', { name: 'Pause', exact: true })
+  if (hasTouch) await wheel.tap()
+  else await wheel.click()
+  await expect(pause).toBeVisible()
+  if (hasTouch) await wheel.tap()
+  else await wheel.click()
+  await expect(play).toBeVisible()
+
+  await page.getByRole('region', { name: 'Record collection' }).getByRole('button', { name: 'Lowkey', exact: true }).click()
+  await expect(page.locator('.dj-flight')).toHaveCount(1)
+  await expect(play).toBeVisible()
+  const calls = () => page.evaluate(() => (window as Window & { playMounts?: (string | null)[] }).playMounts)
+  expect(await calls()).toEqual(['/music/fc866.png'])
+  await expect(page.locator('.dj-disc .dj-label img')).toHaveAttribute('src', '/music/c743a.png')
+  await expect(pause).toBeVisible()
+  expect(await calls()).toEqual(['/music/fc866.png', '/music/c743a.png'])
+
+  await page.getByRole('button', { name: 'View', exact: true }).click()
+  const disc = page.locator('.dj-disc')
+  await expect(disc.locator('.dj-lcd')).toBeVisible()
+  const transform = () => disc.evaluate(el => getComputedStyle(el).transform)
+  const initial = await transform()
+  await expect.poll(transform).not.toBe(initial)
 })
 
 test('four pads trigger immediate generated sounds', async ({ page }) => {

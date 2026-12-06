@@ -215,7 +215,9 @@
 .dj-left-actions .dj-button-cap>span{font-size:clamp(6px,.82vw,9px)}
 .dj-power-button .dj-button-cap{inset:2px;border-radius:50%}
 .dj-deck .dj-power-button[aria-pressed=true]{color:#a9dbab;text-shadow:0 0 3px #8af49a60}
-.dj-tempo-reset .dj-button-cap{display:flex;align-items:center;justify-content:center;gap:4px}
+.dj-tempo-reset .dj-button-cap{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;height:auto;line-height:1}
+.dj-tempo-reset .dj-button-cap i{flex:0 0 6px;width:6px;height:6px}
+.dj-tempo-reset[data-normal=true] .dj-button-cap i{background:#f3b485;box-shadow:0 0 3px #efaf7d99}
 .dj-deck .dj-play{border-radius:6px}
 .dj-pad .dj-button-cap{border-radius:3px}
 .dj-left-actions button[aria-pressed=true] .dj-button-cap{color:#bfd0bd}
@@ -238,7 +240,6 @@
   68%,84%{transform:translateX(var(--title-travel))}
 }
 .dj-screen .dj-track-progress{min-width:0;min-height:0}
-.dj-label-stationary{inset:33.8%;transform:none}
 .dj-lcd-header{width:72%;padding-top:10%;align-content:center}
 .dj-lcd-header strong{max-width:100%;overflow-wrap:normal}
 .dj-lcd[data-long-title=true] .dj-lcd-header strong{font-size:.74em;line-height:.9}

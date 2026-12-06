@@ -74,10 +74,13 @@ export class DjScratch {
   }
 
   get ready() { return !!this.buffer && !!this.node }
+  async resume() {
+    if (this.ready && this.context!.state !== 'running') await this.context!.resume()
+  }
   async start(time: number) {
     if (!this.ready) return false
     this.node!.port.postMessage({ start: time * this.buffer!.sampleRate })
-    await this.context!.resume()
+    await this.resume()
     return true
   }
   move(time: number, velocity: number, volume: number) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent } from 'react'
 import gsap from 'gsap'
 import { BackToLab } from './BackToLab'
 import { VolumeKnob } from './VolumeKnob'
@@ -83,10 +83,11 @@ export function DjVinylPage() {
   const wheel = useRef<HTMLDivElement>(null)
   const transferLayer = useRef<HTMLDivElement>(null)
   const transfer = useRef<gsap.core.Timeline>(null)
+  const pendingPlayback = useRef<number | null>(null)
   const crateSlots = useRef<(HTMLSpanElement | null)[]>([])
   const [mounted, setMounted] = useState<number | null>(index)
   const [flying, setFlying] = useState<number | null>(null)
-  const drag = useRef<{ id: number; zone: 'scratch' | 'seek'; angle: number; x: number; y: number; time: number; at: number; lastSeek: number; wasPlaying: boolean }>(null)
+  const drag = useRef<{ id: number; zone: 'tap' | 'scratch' | 'seek'; moved: boolean; engaged: boolean; angle: number; x: number; y: number; time: number; at: number; lastSeek: number; wasPlaying: boolean }>(null)
   const releaseId = useRef(0)
   const rotation = useRef(0)
   const speed = useRef(0)
@@ -110,9 +111,9 @@ export function DjVinylPage() {
     let animationFrame = 0
     const frame = (now: number) => {
       const delta = Math.min(50, now - (lastFrame.current || now)); lastFrame.current = now
-      const target = power && !player.paused && !drag.current ? 200 * player.playbackRate : 0
+      const target = power && !player.paused && !drag.current?.engaged ? 200 * player.playbackRate : 0
       speed.current += (target - speed.current) * Math.min(1, delta / 220)
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !drag.current) rotation.current += speed.current * delta / 1000
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !drag.current?.engaged) rotation.current += speed.current * delta / 1000
       if (wheel.current) wheel.current.style.setProperty('--angle', rotation.current + 'deg')
       animationFrame = requestAnimationFrame(frame)
     }
@@ -142,6 +143,12 @@ export function DjVinylPage() {
     setFlying(null)
   }, [section, index, ejected])
   useEffect(() => () => { transfer.current?.kill() }, [])
+
+  useLayoutEffect(() => {
+    if (pendingPlayback.current === null || pendingPlayback.current !== mounted || flying !== null) return
+    pendingPlayback.current = null
+    if (power) playTrack()
+  }, [mounted, flying, power])
 
   function moveRecord(next: number) {
     const layer = transferLayer.current
@@ -193,20 +200,23 @@ export function DjVinylPage() {
       setPicker(false)
       return
     }
+    pendingPlayback.current = next
     moveRecord(next)
     releaseId.current++
     player.setScratchMuted(false); scratch.stop(); player.load(tracks[next]); setIndex(next); setPicker(false)
     setEjected(false)
     setPosition(0); setDuration(0); setStatus('')
-    if (power) void player.play().catch(() => setStatus('Audio could not start.'))
   }
   function step(direction: number) { select(order[(order.indexOf(index) + direction + order.length) % order.length]) }
-  function toggle() {
-    if (!power) return
-    if (ejected) { select(index); return }
-    if (player.paused) void player.play().catch((error: unknown) => {
+  function playTrack() {
+    void player.play().catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === 'AbortError')) setStatus('Audio could not start.')
     })
+  }
+  function toggle() {
+    if (!power || transfer.current || pendingPlayback.current !== null) return
+    if (ejected) { select(index); return }
+    if (player.paused) playTrack()
     else player.pause()
   }
   function changeTempo(rate: number) {
@@ -214,7 +224,7 @@ export function DjVinylPage() {
     setTempo(rate)
   }
   function scrubTrack(fraction: number) {
-    if (!power || ejected || drag.current) return
+    if (!power || ejected || transfer.current || drag.current) return
     const length = player.duration
     // Keep the requested position even if the browser is still loading metadata.
     if (length) player.seek(Math.min(length * fraction, Math.max(0, length - .001)))
@@ -229,6 +239,8 @@ export function DjVinylPage() {
       track: ejected ? null : current, currentTime: position, duration, volume, playing,
       busy: flying !== null, status: '', onToggle: toggle, onStep: step,
       onEject: () => {
+        if (transfer.current) return
+        pendingPlayback.current = null
         releaseId.current++
         scratch.stop()
         player.setScratchMuted(false)
@@ -243,27 +255,37 @@ export function DjVinylPage() {
       setVolume: value => { player.setVolume(value); setVolume(value) },
     }} />
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!power || ejected || transfer.current || event.button !== 0 || !event.isPrimary) return
+    if (!power || ejected || transfer.current || drag.current || event.button !== 0 || !event.isPrimary) return
     const point = polar(event)
-    if (point.radius < .31 || point.radius > 1) return
-    const zone = point.radius >= .85 ? 'seek' : 'scratch'
-    if (zone === 'scratch' && (!scratchReady || !scratch.ready)) {
-      if (!status) setStatus('Preparing scratch audio for this track…')
-      return
-    }
-    releaseId.current++
+    if (point.radius > 1) return
+    const zone = point.radius < .31 ? 'tap' : point.radius >= .85 ? 'seek' : 'scratch'
     event.currentTarget.setPointerCapture(event.pointerId)
-    event.currentTarget.dataset.jogMode = zone
-    drag.current = { id: event.pointerId, zone, angle: point.angle, x: point.x, y: point.y, time: player.time, at: performance.now(), lastSeek: 0, wasPlaying: !player.paused }
-    if (zone === 'scratch') {
-      player.setScratchMuted(true)
-      void scratch.start(player.time).catch(() => { player.setScratchMuted(false); setStatus('Scratch audio could not start.') })
-    }
+    if (zone === 'scratch') void scratch.resume().catch(() => {})
+    drag.current = { id: event.pointerId, zone, moved: false, engaged: false, angle: point.angle, x: point.x, y: point.y, time: player.time, at: performance.now(), lastSeek: 0, wasPlaying: !player.paused }
   }
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     const active = drag.current
     if (!active || active.id !== event.pointerId) return
     const point = polar(event), now = performance.now()
+    if (!active.moved) {
+      if (Math.hypot(point.x - active.x, point.y - active.y) < 5) return
+      active.moved = true
+      if (active.zone === 'tap') return
+      if (active.zone === 'scratch' && (!scratchReady || !scratch.ready)) {
+        if (!status) setStatus('Preparing scratch audio for this track…')
+        return
+      }
+      active.engaged = true
+      active.time = player.time
+      active.wasPlaying = !player.paused
+      releaseId.current++
+      event.currentTarget.dataset.jogMode = active.zone
+      if (active.zone === 'scratch') {
+        player.setScratchMuted(true)
+        void scratch.start(active.time).catch(() => { player.setScratchMuted(false); setStatus('Scratch audio could not start.') })
+      }
+    }
+    if (!active.engaged) return
     let delta = point.radius > .24 ? wrap(point.angle - active.angle) : 0
     delta = Math.max(-.32, Math.min(.32, delta))
     // Near the left or right side, a horizontal hand motion is radial; keep it useful for scratching.
@@ -288,6 +310,15 @@ export function DjVinylPage() {
     if (!active || active.id !== event.pointerId) return
     drag.current = null
     event.currentTarget.dataset.jogMode = 'idle'
+    if (!active.engaged) {
+      const point = polar(event)
+      if (event.type === 'pointerup' && !active.moved && Math.hypot(point.x - active.x, point.y - active.y) < 5) {
+        releaseId.current++
+        player.setScratchMuted(false)
+        toggle()
+      }
+      return
+    }
     const release = ++releaseId.current
     scratch.stop()
     void player.seekAndWait(active.time).then(async () => {
@@ -378,13 +409,12 @@ export function DjVinylPage() {
           </div><span>VOLUME</span></div>
           <div className="dj-left-actions"><HardwareButton className="dj-button" aria-label="Repeat" aria-pressed={repeat} onClick={() => setRepeat(!repeat)}><b aria-hidden="true">↻</b><span>REPEAT</span></HardwareButton><HardwareButton className="dj-button" aria-label="View" aria-pressed={info} onClick={() => setInfo(!info)}><b aria-hidden="true">◉</b><span>VIEW</span></HardwareButton><HardwareButton className="dj-button dj-restart" aria-label="Restart" onClick={() => player.seek(0)}><b aria-hidden="true">↤</b><span>RESTART</span></HardwareButton></div>
         </div>
-        <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.zone ?? 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Jog wheel: drag vinyl to scratch, outer rim to seek">
+        <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.engaged ? drag.current.zone : 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onLostPointerCapture={pointerUp} aria-label="Jog wheel: tap to play or pause, drag vinyl to scratch, outer rim to seek">
           <div className="dj-rim" />
           <div className="dj-disc" data-mounted={mounted !== null}>
             <div className="dj-grooves" />
             {!info && mounted !== null && <div className="dj-label"><img src={asset(tracks[mounted].artwork)} alt={displayTitle(tracks[mounted]) + ' cover'} /></div>}
-          </div>
-          {info && mounted !== null && <div className="dj-label dj-label-stationary"><div className="dj-lcd" data-long-title={displayTitle(current).length > 13}>
+          {info && mounted !== null && <div className="dj-label"><div className="dj-lcd" data-long-title={displayTitle(current).length > 13}>
             <div className="dj-lcd-header">
               <strong>{displayTitle(current)}</strong>
               {releaseDates[current.artwork]
@@ -396,6 +426,7 @@ export function DjVinylPage() {
               <progress aria-label="Playback progress" max={lcdDuration || 1} value={position} />
             </div>
           </div></div>}
+          </div>
           <div className="dj-spindle" />
         </div>
         <div className="dj-display"><div className="dj-screen"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><TrackMarquee title={displayTitle(current)} /></button>

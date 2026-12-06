@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { BackToLab } from './BackToLab'
 import { VolumeKnob } from './VolumeKnob'
 import { getPlayback } from './audio'
 import { DjScratch } from './djScratch'
 import { time } from './Controls'
-import { asset, displayTitle, listeningOrder, tracks } from './tracks'
+import { GlobalPlayer } from './GlobalPlayer'
+import { asset, displayTitle, listeningOrder, trackDurations, tracks } from './tracks'
 import './dj-vinyl.css'
 import './global-vinyl.css'
 import { readEffects, TurntableEffects } from './turntableEffects'
@@ -14,6 +15,14 @@ const scratch = new DjScratch()
 const knobEffects = new TurntableEffects(readEffects())
 const volumeTicks = Array.from({ length: 28 }, (_, index) => -135 + index * 10)
 const order = listeningOrder
+const releaseDates: Record<string, string> = {
+  '48c49.png': '2021-08-16', // Netflix Music distributor metadata: https://www.youtube.com/watch?v=fx2oLCxSlHU
+  'c743a.png': '2026-09-17', // Apple catalog lookup, 404 track 1: https://itunes.apple.com/lookup?id=6816414994&entity=song&country=us
+  'fc866.png': '2025-07-30', // https://music.apple.com/us/album/dawaran-single/1830001555
+  '61f0f.png': '2026-04-01', // https://music.apple.com/us/album/asli-single/1884605920
+  'c183f.png': '2025-09-21', // https://music.apple.com/us/album/3arabiya-single/1841217674
+  'f2ee7.png': '2020-09-23', // Saudi National Day release: https://www.arabnews.com/art-culture/meet-jara-the-artist-taking-saudi-arabias-rap-scene-by-storm-1776691
+}
 const basePath = '/poc/dj-vinyl-player'
 function currentSection() { return location.pathname.endsWith('/fashion') ? 'fashion' : location.pathname.endsWith('/press') ? 'press' : 'deck' }
 const defaultPads = ['KICK', 'SNARE', 'HI-HAT', 'CLAP']
@@ -34,7 +43,8 @@ export function DjVinylPage() {
   const [duration, setDuration] = useState(player.duration)
   const [repeat, setRepeat] = useState(false)
   const [info, setInfo] = useState(false)
-  const [deckInView, setDeckInView] = useState(true)
+  const [continuous, setContinuous] = useState(player.continuous)
+  const [ejected, setEjected] = useState(false)
   const [picker, setPicker] = useState(false)
   const [tempo, setTempo] = useState(player.playbackRate)
   const [status, setStatus] = useState('')
@@ -52,6 +62,7 @@ export function DjVinylPage() {
   const speed = useRef(0)
   const lastFrame = useRef(0)
   const current = tracks[index]
+  const lcdDuration = ejected ? 0 : duration || trackDurations[index]
   const scratchReady = scratchSource === current.audio
 
   useEffect(() => {
@@ -62,6 +73,7 @@ export function DjVinylPage() {
       setVolume(player.volume)
       if (event.type === 'ended') {
         if (repeat) { player.seek(0); void player.play().catch(() => setStatus('Audio could not start.')) }
+        else if (player.continuous && order.indexOf(index) < order.length - 1) select(order[order.indexOf(index) + 1])
       }
     }
     const unsubscribe = player.subscribe(sync)
@@ -76,7 +88,7 @@ export function DjVinylPage() {
     }
     animationFrame = requestAnimationFrame(frame)
     return () => { unsubscribe(); cancelAnimationFrame(animationFrame) }
-  }, [power, repeat])
+  }, [power, repeat, index])
 
   useEffect(() => {
     let cancelled = false
@@ -85,14 +97,6 @@ export function DjVinylPage() {
       .catch(() => { if (!cancelled) setStatus('Scratch audio could not be loaded or decoded for this track.') })
     return () => { cancelled = true }
   }, [current.audio])
-  useEffect(() => {
-    if (!wheel.current) return
-    const observer = new IntersectionObserver(([entry]) => setDeckInView(entry.isIntersecting), {
-      rootMargin: '-16px 0px -16px',
-    })
-    observer.observe(wheel.current)
-    return () => observer.disconnect()
-  }, [section])
   useEffect(() => { const back = () => setSection(currentSection()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
   function navigate(next: 'deck' | 'fashion' | 'press') {
     history.pushState(null, '', next === 'deck' ? basePath : basePath + '/' + next)
@@ -101,19 +105,49 @@ export function DjVinylPage() {
   }
 
   function select(next: number) {
+    if (next === index && !ejected) {
+      if (player.paused) toggle()
+      setPicker(false)
+      return
+    }
     releaseId.current++
     player.setScratchMuted(false); scratch.stop(); player.load(tracks[next]); setIndex(next); setPicker(false)
+    setEjected(false)
     setPosition(0); setDuration(0); setStatus('')
     if (power) void player.play().catch(() => setStatus('Audio could not start.'))
   }
   function step(direction: number) { select(order[(order.indexOf(index) + direction + order.length) % order.length]) }
   function toggle() {
     if (!power) return
+    if (ejected) { select(index); return }
     if (player.paused) void player.play().catch(() => setStatus('Audio could not start.'))
     else player.pause()
   }
+  function changeTempo(rate: number) {
+    player.setPlaybackRate(rate)
+    setTempo(rate)
+  }
+  const popup = <GlobalPlayer continuous={continuous}
+    onContinuous={enabled => { player.setContinuous(enabled); setContinuous(enabled) }}
+    onSelect={select}
+    controls={{
+      track: ejected ? null : current, currentTime: position, duration, volume, playing,
+      busy: false, status: '', onToggle: toggle, onStep: step,
+      onEject: () => {
+        releaseId.current++
+        scratch.stop()
+        player.setScratchMuted(false)
+        player.load(null)
+        setEjected(true)
+        setPlaying(false)
+        setPosition(0)
+        setDuration(0)
+      },
+      onSeek: value => player.seek(value),
+      setVolume: value => { player.setVolume(value); setVolume(value) },
+    }} />
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!power || event.button !== 0 || !event.isPrimary) return
+    if (!power || ejected || event.button !== 0 || !event.isPrimary) return
     const point = polar(event)
     if (point.radius < .31 || point.radius > 1) return
     const zone = point.radius >= .85 ? 'seek' : 'scratch'
@@ -229,7 +263,7 @@ export function DjVinylPage() {
       <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr /></div>
       <header className="title"><h1 id="dj-music-title">MUSIC</h1><p>Produced and creative-directed by Jara.</p></header>
       <div className="stage"><div className="left-column dj-shell">
-      <div className="dj-deck" data-power={power}>
+        <div className="dj-deck" data-power={power}>
         <div className="dj-body" /><div className="dj-tattoo-mask"><img className="dj-tattoos" src={asset('f9716.png')} alt="" /></div>
         <div className="dj-left-bank">
           <div className="dj-power"><button className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</button><span>POWER</span><i data-on={power} /></div>
@@ -249,36 +283,48 @@ export function DjVinylPage() {
           <div className="dj-left-actions"><button className="dj-button" aria-label="Repeat" aria-pressed={repeat} onClick={() => setRepeat(!repeat)}><b aria-hidden="true">↻</b><span>REPEAT</span></button><button className="dj-button" aria-label="View" aria-pressed={info} onClick={() => setInfo(!info)}><b aria-hidden="true">◉</b><span>VIEW</span></button><button className="dj-button dj-restart" aria-label="Restart" onClick={() => player.seek(0)}><b aria-hidden="true">↤</b><span>RESTART</span></button></div>
         </div>
         <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.zone ?? 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Jog wheel: drag vinyl to scratch, outer rim to seek">
-          <div className="dj-rim" /><div className="dj-disc"><div className="dj-grooves" /><div className="dj-label">{info ? <div className="dj-label-info">
-            <img className="dj-label-ink" src={asset(current.artwork)} alt="" />
-            <strong>{displayTitle(current)}</strong><span>{time(position)} / {time(duration)}</span>
+          <div className="dj-rim" /><div className="dj-disc"><div className="dj-grooves" /><div className="dj-label">{info ? <div className="dj-lcd">
+            <div className="dj-lcd-header">
+              <strong>{displayTitle(current)}</strong>
+              {releaseDates[current.artwork]
+                ? <time dateTime={releaseDates[current.artwork]}>{releaseDates[current.artwork]}</time>
+                : <small>DATE UNVERIFIED</small>}
+            </div>
+            <div className="dj-lcd-footer">
+              <span>{time(position)} / {time(lcdDuration)}</span>
+              <progress aria-label="Playback progress" max={lcdDuration || 1} value={position} />
+            </div>
           </div> : <img src={asset(current.artwork)} alt={displayTitle(current) + ' cover'} />}</div></div><div className="dj-spindle" /></div>
         <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button><div className="dj-wave" aria-hidden="true">{Array.from({ length: 34 }, (_, n) => <i key={n} style={{ height: (18 + (n * 17 % 61)) + '%' }} />)}</div><div className="dj-timing">{time(position)} / {time(duration)}</div><div className="dj-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div>
           {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
-        <label className="dj-tempo"><strong>TEMPO</strong><span className="dj-tempo-plus">+</span><span className="dj-tempo-minus">−</span><span className="dj-tempo-value">{Math.round(tempo * 100)}%</span><input type="range" min="50" max="150" value={Math.round(tempo * 100)} onChange={e => { const rate = Number(e.currentTarget.value) / 100; player.setPlaybackRate(rate); setTempo(rate) }} /></label>
+        <div className="dj-tempo">
+          <strong>TEMPO</strong>
+          <div className="dj-fader" style={{ '--fader-position': (1.5 - tempo) * 100 + '%' } as CSSProperties}>
+            <div className="dj-fader-handle" aria-hidden="true" />
+            <input aria-label="Tempo" aria-valuetext={Math.round(tempo * 100) + '%'} type="range" min="50" max="150" value={Math.round(tempo * 100)}
+              onChange={event => changeTempo(Number(event.currentTarget.value) / 100)} />
+          </div>
+          <output aria-label="Playback speed">{Math.round(tempo * 100)}%</output>
+          <button className="dj-button dj-tempo-reset" aria-label="Tempo reset" data-normal={tempo === 1} onClick={() => changeTempo(1)}>
+            <i aria-hidden="true" /> RESET
+          </button>
+        </div>
         <div className="dj-transport"><button className="dj-button" aria-label="Previous track" onClick={() => step(-1)}>◀Ⅰ</button><button className="dj-button dj-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</button><button className="dj-button" aria-label="Next track" onClick={() => step(1)}>Ⅰ▶</button></div>
         <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><button className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></button><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
       </div>
+      <div className="dj-vinyl-dock">{popup}</div>
       </div><section className="crate" aria-label="Record collection">
         <h2>THE CRATE <span>· 06 RECORDS</span></h2>
         <div className="slots">{tracks.map((track, slot) => <button key={track.title} className="slot"
-          data-empty={slot === index} aria-current={slot === index ? 'true' : undefined}
-          onClick={() => slot === index ? wheel.current?.scrollIntoView({ block: 'center' }) : select(slot)}>
-          <span className="slot-circle dj-crate-record">{slot !== index && <img src={asset(track.artwork)} alt="" />}</span>
+          data-empty={slot === index && !ejected} aria-current={slot === index && !ejected ? 'true' : undefined}
+          onClick={() => slot === index && !ejected ? wheel.current?.scrollIntoView({ block: 'center' }) : select(slot)}>
+          <span className="slot-circle dj-crate-record">{(slot !== index || ejected) && <img src={asset(track.artwork)} alt="" />}</span>
           <span className="slot-title">{track.title}</span>
         </button>)}</div>
       </section></div>
     </section> : <><header className="dj-heading"><h1>{section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1></header>
       <section className="dj-feature"><img src={section === 'fashion' ? '/lab/tattoo-glow.webp' : '/lab/press-magazine.webp'} alt={section === 'fashion' ? 'JARA tattoo artwork' : 'JARA press magazine'} /></section></>}
-    {(!deckInView || section !== 'deck') && <aside className="dj-vinyl-dock global-player-dock" data-presentation="mini">
-      <button className="mini global-vinyl" aria-label="Expand controller" onClick={() => {
-        if (section !== 'deck') navigate('deck')
-        requestAnimationFrame(() => wheel.current?.scrollIntoView({ block: 'center' }))
-      }}>
-        <span className="global-vinyl-face" data-playing={playing}><img className="mini-art" src={asset(current.artwork)} alt="" /></span>
-        <span className="global-vinyl-light" />
-      </button>
-    </aside>}
+    {section !== 'deck' && <div className="dj-vinyl-dock dj-vinyl-dock-away">{popup}</div>}
     {status && <p className="dj-status" role="status">{status}</p>}
   </main>
 }

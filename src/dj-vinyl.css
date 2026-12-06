@@ -82,3 +82,37 @@
 .dj-label-info span{letter-spacing:.06em}
 .dj-label-info{isolation:isolate}
 .dj-label-info{padding-block:15%}.dj-label-info strong{align-self:center}
+
+.dj-shell{position:relative}
+.dj-vinyl-dock{position:absolute;top:30%;left:0;right:0;height:0}
+.dj-vinyl-dock-away{position:fixed;top:-200px}
+.dj-vinyl-dock [data-presentation=inline] .panel{visibility:hidden}
+.dj-lcd{position:absolute;inset:0;border-radius:50%;overflow:hidden;display:grid;grid-template-rows:1fr 1fr;color:#233a25;background:repeating-linear-gradient(0deg,#24392212 0 1px,transparent 1px 3px),radial-gradient(circle at 43% 38%,#bbc991,#879965 80%);box-shadow:inset 0 0 0 2px #283623,inset 0 0 9px 2px #23372288;text-align:center;font-family:VT323,'Geist Mono',monospace;font-size:clamp(8px,2.7cqw,18px);line-height:.9}
+.dj-lcd-header,.dj-lcd-footer{display:grid;justify-items:center;align-content:center;gap:2px;width:72%;margin:0 auto}
+.dj-lcd-header{padding:7% 0 0}
+.dj-lcd-header strong{font-weight:400;font-size:inherit;overflow-wrap:anywhere}
+.dj-lcd time,.dj-lcd small{font-size:.8em}
+.dj-lcd-footer{padding-top:8%}
+.dj-lcd progress{appearance:none;width:70%;height:4px;border:0;background:#35472d35}
+.dj-lcd progress::-webkit-progress-bar{background:#35472d35}
+.dj-lcd progress::-webkit-progress-value{background:#35472d}
+.dj-lcd progress::-moz-progress-bar{background:#35472d}
+.dj-tempo{top:34%;height:40%;padding:0;background:none;border:0;border-radius:0;box-shadow:none;display:grid;grid-template-rows:auto 1fr auto auto;justify-items:center;gap:4px;font-size:clamp(8px,1.9cqw,12px)}
+.dj-tempo::before{content:none}
+.dj-tempo strong,.dj-tempo output{padding:1px 3px;background:#c5c4bfdb;color:#252521;text-shadow:0 1px #fff9}
+.dj-fader{position:relative;width:70%;min-height:0}
+.dj-fader::before{content:'';position:absolute;inset:0 auto 0 44%;width:12%;border-radius:8px;background:#242420;box-shadow:inset 2px 1px 4px #000,0 1px 1px #fff,0 0 0 1px #676660}
+.dj-fader::after{content:'';position:absolute;inset:0 8% 0 auto;width:18%;background:repeating-linear-gradient(to bottom,#383831 0 1px,#eee8 1px 2px,transparent 2px 10%);pointer-events:none}
+.dj-fader-handle{position:absolute;z-index:1;left:50%;top:var(--fader-position);width:72%;height:clamp(13px,3.6cqw,24px);translate:-50% -50%;border:1px solid #20201e;border-radius:4px;background:linear-gradient(#555,#202020 45%,#9b5554 48% 55%,#252525 57%,#111);box-shadow:inset 0 1px #aaa,0 3px 4px #0009;transition:top 180ms ease-out;pointer-events:none}
+.dj-fader:active .dj-fader-handle{transition:none}
+.dj-tempo .dj-fader input{position:absolute;z-index:2;inset:0;width:100%;height:100%;opacity:0}
+.dj-fader:focus-within{outline:2px solid #626b91;outline-offset:3px}
+.dj-tempo-reset{display:flex;justify-content:center;gap:4px;width:95%;min-height:22px;font-size:clamp(7px,1.6cqw,10px)}
+.dj-tempo-reset i{width:4px;height:4px;border-radius:50%;background:#302b29}
+.dj-tempo-reset[data-normal=true] i{background:#dc997a;box-shadow:0 0 4px #e7926877}
+@media(max-width:700px){.dj-tempo{top:53%;height:24%}}
+@font-face{font-family:VT323;src:url('/music/vt323.ttf') format('truetype');font-display:swap}
+.dj-vinyl-dock,.dj-vinyl-dock .global-player-dock{pointer-events:none}
+.dj-vinyl-dock [data-presentation=expanded] .panel{pointer-events:auto}
+.dj-tempo{grid-template-columns:minmax(0,1fr)}
+.dj-fader{align-self:stretch}

@@ -145,6 +145,8 @@ test('track list reverses smoothly and restores the compact panel in both presen
   const dock = page.locator('.global-player-dock')
   const panel = dock.locator('.panel')
   const trackList = page.getByRole('list', { name: 'Available tracks' })
+  await expect(panel.locator('.track-list-trigger')).toBeAttached()
+  await page.evaluate(() => document.fonts.ready)
   await dock.evaluate(element => element.scrollIntoView({ block: 'center' }))
 
   for (const presentation of ['inline', 'expanded']) {
@@ -196,6 +198,7 @@ test('track list reverses smoothly and restores the compact panel in both presen
     expect(closing.height).toBeLessThan(open.height)
     expect(closing.height).toBeGreaterThan(compact.height)
     expect(closed.height).toBeCloseTo(compact.height, 1)
+    await expect(panel.locator('.global-track-disclosure')).toHaveCSS('height', '0px')
     if (presentation === 'expanded') {
       for (const rect of Object.values(measurements)) {
         expect(rect.bottom).toBeCloseTo(compact.bottom, 1)

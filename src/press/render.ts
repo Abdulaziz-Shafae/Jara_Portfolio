@@ -43,12 +43,18 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: HTMLDivElement,
   function prefetch(stops: number[][], position: number, radius = 1) {
     const first = Math.max(0, Math.floor(position) - radius)
     const last = Math.min(stops.length, Math.ceil(position) + radius + 1)
-    stops.slice(first, last).flat().forEach(load)
+    relatedPages(stops, stops.slice(first, last).flat()).forEach(load)
   }
 
   async function preload(stops: number[][], from: number, to: number) {
     const numbers = stops.slice(Math.floor(Math.min(from, to)), Math.ceil(Math.max(from, to)) + 1).flat()
-    await Promise.allSettled(numbers.map(number => load(number).decode()))
+    await Promise.allSettled(relatedPages(stops, numbers).map(number => load(number).decode()))
+  }
+
+  function relatedPages(stops: number[][], numbers: number[]) {
+    if (stops[1]?.length !== 1) return numbers
+    return [...new Set(numbers.flatMap(number => number >= 2 && number <= 11
+      ? [number, number % 2 === 0 ? number + 1 : number - 1] : [number]))]
   }
 
   function paint(stops: number[][], mobile: boolean, progress: number, speed: number, grip: number, settings: Settings, time: number) {

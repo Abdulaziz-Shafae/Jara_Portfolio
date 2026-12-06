@@ -15,6 +15,7 @@ test('the lab index presents static previews and supports keyboard navigation', 
     ['Infinite Tattoo Pattern', 'tattoo-pattern'],
     ['Interactive Press Magazine', 'press-magazine'],
     ['Global Vinyl Player', 'global-vinyl-player'],
+    ['DJ Vinyl Player', 'dj-vinyl-player'],
   ]
   await expect(links).toHaveCount(experiments.length)
 
@@ -33,7 +34,7 @@ test('the lab index presents static previews and supports keyboard navigation', 
     await expect(link).toHaveAccessibleName(title)
     await expect(link).toHaveAttribute('href', '/poc/' + slug)
     const preview = link.locator('img')
-    await expect(preview).toHaveAttribute('src', '/lab/' + slug + '.webp')
+    await expect(preview).toHaveAttribute('src', '/lab/' + (slug === 'dj-vinyl-player' ? 'vinyl-player' : slug) + '.webp')
     await preview.evaluate(image => image.decode())
     await expect(preview).toHaveCSS('transition-duration', '0s')
     await page.keyboard.press('Tab')
@@ -42,5 +43,5 @@ test('the lab index presents static previews and supports keyboard navigation', 
   }
 
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/poc\/global-vinyl-player$/)
+  await expect(page).toHaveURL(/\/poc\/dj-vinyl-player$/)
 })

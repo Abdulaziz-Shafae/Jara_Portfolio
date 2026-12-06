@@ -40,6 +40,11 @@ class Playback {
   get paused() { return this.media.paused }
   get ended() { return this.media.ended }
   get volume() { return this.nativeVolume ? this.media.volume : this.level }
+  get currentTrack() { return this.track }
+  get playbackRate() { return this.media.playbackRate }
+  setPlaybackRate(rate: number) { this.media.playbackRate = Math.max(0.5, Math.min(1.5, rate)) }
+  setScratchMuted(muted: boolean) { this.scratchMuted = muted; this.syncMute() }
+  private scratchMuted = false
 
   setContinuous(value: boolean) {
     this.continuous = value
@@ -144,7 +149,7 @@ class Playback {
   }
 
   private syncMute() {
-    this.media.muted = this.transferMuted || this.grooveSeek !== null || this.level === 0
+    this.media.muted = this.transferMuted || this.grooveSeek !== null || this.scratchMuted || this.level === 0
   }
 
   private resumeGain() {

@@ -31,6 +31,11 @@ const experiments = [
     title: 'Global Vinyl Player',
     description: 'Play a record on the turntable and take it with you as you explore the demo.',
   },
+  {
+    slug: 'dj-vinyl-player',
+    title: 'DJ Vinyl Player',
+    description: 'Scratch, seek, and perform on a single-deck vinyl controller.',
+  },
 ]
 
 export function LabIndex() {
@@ -58,7 +63,7 @@ export function LabIndex() {
                 aria-describedby={slug + '-description'}
               >
                 <div className="lab-preview">
-                  <img src={'/lab/' + slug + '.webp'} alt="" width="1120" height="630" decoding="async" />
+                  <img src={'/lab/' + (slug === 'dj-vinyl-player' ? 'vinyl-player' : slug) + '.webp'} alt="" width="1120" height="630" decoding="async" />
                 </div>
                 <div className="lab-card-body">
                   <p className="lab-meta lab-number">POC {String(index + 1).padStart(2, '0')}</p>

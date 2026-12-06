@@ -12,7 +12,7 @@ const scratch = new DjScratch()
 const order = listeningOrder
 const basePath = '/poc/dj-vinyl-player'
 function currentSection() { return location.pathname.endsWith('/fashion') ? 'fashion' : location.pathname.endsWith('/press') ? 'press' : 'deck' }
-const defaultPads = ['KICK', 'SNARE', 'HAT', 'FX']
+const defaultPads = ['KICK', 'SNARE', 'HI-HAT', 'CLAP']
 function polar(event: PointerEvent<HTMLElement>) {
   const box = event.currentTarget.getBoundingClientRect()
   const x = event.clientX - box.left - box.width / 2
@@ -151,10 +151,40 @@ export function DjVinylPage() {
   }
   async function triggerPad(slot: number) {
     const file = sampleFiles.current[slot]
-    if (!file) { document.getElementById('dj-sample-' + slot)?.click(); return }
     try {
       sampleContext.current ??= new AudioContext()
       await sampleContext.current.resume()
+      if (!file) {
+        const context = sampleContext.current, now = context.currentTime
+        const gain = context.createGain()
+        gain.connect(context.destination)
+        gain.gain.setValueAtTime(player.volume * .65, now)
+        gain.gain.exponentialRampToValueAtTime(.001, now + (slot === 0 ? .34 : slot === 1 ? .19 : slot === 2 ? .09 : .23))
+        if (slot === 0) {
+          const tone = context.createOscillator()
+          tone.type = 'sine'; tone.frequency.setValueAtTime(155, now)
+          tone.frequency.exponentialRampToValueAtTime(43, now + .22)
+          tone.connect(gain); tone.start(now); tone.stop(now + .35)
+        } else {
+          const length = Math.ceil(context.sampleRate * .28)
+          const buffer = context.createBuffer(1, length, context.sampleRate)
+          const data = buffer.getChannelData(0)
+          for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
+          const noise = context.createBufferSource(), filter = context.createBiquadFilter()
+          noise.buffer = buffer
+          filter.type = slot === 1 ? 'bandpass' : 'highpass'
+          filter.frequency.value = slot === 1 ? 1700 : slot === 2 ? 7000 : 2400
+          noise.connect(filter).connect(gain); noise.start(now); noise.stop(now + (slot === 2 ? .1 : .24))
+          if (slot === 3) {
+            const second = context.createGain()
+            second.gain.setValueAtTime(0, now)
+            second.gain.setValueAtTime(player.volume * .42, now + .045)
+            second.gain.exponentialRampToValueAtTime(.001, now + .18)
+            filter.connect(second).connect(context.destination)
+          }
+        }
+        return
+      }
       sampleBuffers.current[slot] ??= await sampleContext.current.decodeAudioData(await file.arrayBuffer())
       const source = sampleContext.current.createBufferSource(), gain = sampleContext.current.createGain()
       source.buffer = sampleBuffers.current[slot]; gain.gain.value = player.volume
@@ -167,16 +197,18 @@ export function DjVinylPage() {
     {section === 'deck' ? <div className="dj-shell" data-expanded={expanded}>
       <div className="dj-deck" data-power={power}>
         <div className="dj-body" /><div className="dj-tattoo-mask"><img className="dj-tattoos" src={asset('f9716.png')} alt="" /></div>
-        <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button><div className="dj-timing">{time(position)} / {time(duration)}</div><div className="dj-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div>
-          {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
+        <div className="dj-left-bank">
+          <div className="dj-power"><button className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</button><span>POWER</span><i data-on={power} /></div>
+          <div className="dj-knob-wrap"><div className="dj-knob-scale"><VolumeKnob style={{ position: 'relative', width: '100%', height: '100%' }} volume={volume} onChange={value => { player.setVolume(value); setVolume(value) }} /></div><span>VOLUME</span></div>
+          <div className="dj-left-actions"><button className="dj-button" aria-label="Repeat" aria-pressed={repeat} onClick={() => setRepeat(!repeat)}><b aria-hidden="true">↻</b><span>REPEAT</span></button><button className="dj-button" aria-label="View" aria-pressed={info} onClick={() => setInfo(!info)}><b aria-hidden="true">◉</b><span>VIEW</span></button><button className="dj-button dj-restart" aria-label="Restart" onClick={() => player.seek(0)}><b aria-hidden="true">↤</b><span>RESTART</span></button></div>
+        </div>
         <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.zone ?? 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Jog wheel: drag vinyl to scratch, outer rim to seek">
           <div className="dj-rim" /><div className="dj-disc"><div className="dj-grooves" /><div className="dj-label">{info ? <div className="dj-label-info"><strong>{displayTitle(current)}</strong><span>{time(position)} / {time(duration)}</span></div> : <img src={asset(current.artwork)} alt={displayTitle(current) + ' cover'} />}</div><div className="dj-spindle" /></div></div>
-        <div className="dj-controls"><div className="dj-power"><button className="dj-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>POWER</button><i data-on={power} /></div>
-          <div className="dj-knob-wrap"><VolumeKnob style={{ position: 'relative', width: 58, height: 58 }} volume={volume} onChange={value => { player.setVolume(value); setVolume(value) }} /><span>VOLUME</span></div>
-          <div className="dj-action-grid"><button className="dj-button" aria-pressed={repeat} onClick={() => setRepeat(!repeat)}>REPEAT</button><button className="dj-button" aria-pressed={info} onClick={() => setInfo(!info)}>VIEW</button><button className="dj-button" onClick={() => player.seek(0)}>RESTART</button><button className="dj-button" onClick={() => step(-1)}>PREVIOUS</button><button className="dj-button dj-play" onClick={toggle}>{playing ? 'PAUSE' : 'PLAY'}</button><button className="dj-button" onClick={() => step(1)}>NEXT</button></div>
-          <label className="dj-tempo">TEMPO <span>{Math.round(tempo * 100)}%</span><input type="range" min="50" max="150" value={Math.round(tempo * 100)} onChange={e => { const rate = Number(e.currentTarget.value) / 100; player.setPlaybackRate(rate); setTempo(rate) }} /></label>
-          <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><button className="dj-pad" onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample">{label}</button><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
-        </div>
+        <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button><div className="dj-wave" aria-hidden="true">{Array.from({ length: 34 }, (_, n) => <i key={n} style={{ height: (18 + (n * 17 % 61)) + '%' }} />)}</div><div className="dj-timing">{time(position)} / {time(duration)}</div><div className="dj-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div>
+          {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
+        <label className="dj-tempo"><strong>TEMPO</strong><span className="dj-tempo-plus">+</span><span className="dj-tempo-minus">−</span><span className="dj-tempo-value">{Math.round(tempo * 100)}%</span><input type="range" min="50" max="150" value={Math.round(tempo * 100)} onChange={e => { const rate = Number(e.currentTarget.value) / 100; player.setPlaybackRate(rate); setTempo(rate) }} /></label>
+        <div className="dj-transport"><button className="dj-button" aria-label="Previous track" onClick={() => step(-1)}>◀Ⅰ</button><button className="dj-button dj-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</button><button className="dj-button" aria-label="Next track" onClick={() => step(1)}>Ⅰ▶</button></div>
+        <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><button className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></button><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
       </div>
       <button className="dj-minimize" onClick={() => setExpanded(false)}>Minimize controller ↓</button>
     </div> : <section className="dj-feature"><img src={section === 'fashion' ? '/lab/tattoo-glow.webp' : '/lab/press-magazine.webp'} alt={section === 'fashion' ? 'JARA tattoo artwork' : 'JARA press magazine'} /></section>}

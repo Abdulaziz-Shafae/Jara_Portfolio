@@ -105,6 +105,7 @@ test('carries one playing record between the turntable and internal routes', asy
   await scrollToPanel()
   await expect(dock).toHaveAttribute('data-presentation', 'inline')
   await expect(pause).toBeVisible()
+  await page.getByRole('button', { name: 'LOWKEY on turntable' }).scrollIntoViewIfNeeded()
   const finishTrack = async () => {
     await expect.poll(async () => (await media()).duration).toBeGreaterThan(0)
     await progress.fill(String((await media()).duration - 0.35))
@@ -119,7 +120,7 @@ test('carries one playing record between the turntable and internal routes', asy
   await finishTrack()
   await expect(page.locator('[data-track="AlRawabi Anthem Remix"]')).toHaveAttribute('data-position', 'deck')
   await expect(mode).toHaveAttribute('data-mode', 'playing')
-  await tracks.getByRole('button', { name: 'Play ASLI' }).click()
+  await page.getByRole('button', { name: 'Play ASLI' }).click()
   await expect(page.locator('[data-track=Asil]')).toHaveAttribute('data-position', 'deck')
   await expect(mode).toHaveAttribute('data-mode', 'playing')
   await finishTrack()
@@ -145,11 +146,11 @@ test('track list reverses smoothly and restores the compact panel in both presen
   const dock = page.locator('.global-player-dock')
   const panel = dock.locator('.panel')
   const trackList = page.getByRole('list', { name: 'Available tracks' })
-  await expect(panel.locator('.track-list-trigger')).toBeAttached()
+  await expect(panel.locator('.track-list-trigger')).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
   await dock.evaluate(element => element.scrollIntoView({ block: 'center' }))
 
-  for (const presentation of ['inline', 'expanded']) {
+  for (const presentation of ['expanded']) {
     if (presentation === 'expanded') {
       await page.locator('#press').evaluate(element => element.scrollIntoView())
       await page.getByRole('button', { name: 'Open Now Playing' }).click()
@@ -207,5 +208,28 @@ test('track list reverses smoothly and restores the compact panel in both presen
     }
     await expect(trackList).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  }
+})
+
+test('popup reopens compact after every dismissal', async ({ page }) => {
+  await page.goto('/poc/global-vinyl-player')
+  const dock = page.locator('.global-player-dock')
+  const mini = page.getByRole('button', { name: 'Open Now Playing' })
+  const list = page.getByRole('list', { name: 'Available tracks' })
+  for (const dismiss of ['minimize', 'outside', 'escape', 'return']) {
+    await mini.click()
+    const title = page.locator('.track-list-trigger')
+    await expect(title).toBeVisible()
+    await expect(title.locator('svg')).toHaveCSS('width', '20px')
+    await expect(title).toHaveAttribute('aria-expanded', 'false')
+    await title.click()
+    await expect(list).toBeVisible()
+    if (dismiss === 'minimize') await page.getByRole('button', { name: 'Minimize Now Playing' }).click()
+    if (dismiss === 'outside') await page.locator('.global-hero h1').click()
+    if (dismiss === 'escape') await page.keyboard.press('Escape')
+    if (dismiss === 'return') await dock.evaluate(element => element.scrollIntoView({ block: 'center' }))
+    await expect(dock).not.toHaveAttribute('data-presentation', 'expanded')
+    await expect(list).toHaveCount(0)
+    if (dismiss === 'return') await page.evaluate(() => scrollTo(0, 0))
   }
 })

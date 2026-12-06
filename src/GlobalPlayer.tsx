@@ -22,6 +22,7 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
 
   function present(next: Presentation, animate = true) {
     if (current.current === next) return
+    if (next !== 'expanded') setListOpen(false)
     if (next === 'expanded') dock.current!.style.setProperty('--dock-height', dock.current!.offsetHeight + 'px')
     previous.current = animate ? vinyl.current!.getBoundingClientRect() : null
     current.current = next
@@ -82,6 +83,7 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
 
   function close(restoreFocus: boolean) {
     focusedByButton.current = restoreFocus
+    setListOpen(false)
     present('mini')
   }
 
@@ -116,11 +118,11 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
       </button>}
       minimize={presentation === 'expanded' && <button className="global-minimize" type="button"
         aria-label="Minimize Now Playing" ref={minimize} onClick={() => close(true)}>−</button>}
-      listOpen={listOpen && !mini} onTrackList={() => setListOpen(open => !open)}
+      listOpen={listOpen && presentation === 'expanded'} onTrackList={presentation === 'expanded' ? () => setListOpen(open => !open) : undefined}
       extra={<div className="global-options" inert={mini}>
         <label className="continuous-playback"><input type="checkbox" checked={continuous}
           onChange={event => onContinuous(event.currentTarget.checked)} /> Continuous Playback</label>
-        <div className="global-track-disclosure" data-open={listOpen} inert={!listOpen} aria-hidden={!listOpen}>
+        {presentation === 'expanded' && <div className="global-track-disclosure" data-open={listOpen} inert={!listOpen} aria-hidden={!listOpen}>
           <div className="global-track-clip">
             <ul id="global-vinyl-tracks" className="global-track-list" aria-label="Available tracks">
               {listeningOrder.map(index => {
@@ -136,7 +138,7 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
               })}
             </ul>
           </div>
-        </div>
+        </div>}
       </div>} />
   </div>
 }

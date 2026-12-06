@@ -40,7 +40,7 @@ export function Controls(props: ControlsProps) {
         <small>NOW PLAYING</small>
         <strong aria-live="polite">{props.onTrackList
           ? <button className="track-list-trigger" type="button" onClick={props.onTrackList} aria-expanded={props.listOpen} aria-controls="global-vinyl-tracks">
-            {track ? displayTitle(track) : 'Choose a record'} <span aria-hidden="true">⌄</span>
+            <span>{track ? displayTitle(track) : 'Choose a record'}</span><svg className="track-list-chevron" viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true"><path d="m4.5 7.5 5.5 5 5.5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           : track?.title ?? 'No record loaded'}</strong>
         {track && <span>Produced by JARA</span>}

@@ -57,6 +57,26 @@ function HardwareButton({ children, ...props }: ComponentProps<'button'>) {
   return <button type="button" {...props}><span className="dj-button-cap">{children}</span></button>
 }
 
+const deckArtwork = [
+  ['snake', '65 45 244 350'],
+  ['speaker', '388 44 190 179'],
+  ['bird', '952 38 267 288'],
+  ['flower', '1116 531 250 231'],
+  ['flourish', '54 350 139 443'],
+  ['star', '1093 28 34 57'],
+  ['headphones', '930 704 178 196'],
+  ['record', '1108 760 195 151'],
+  ['curve', '1030 920 355 75'],
+] as const
+
+function DeckArtwork() {
+  return <div className="dj-printed-art" aria-hidden="true">
+    {deckArtwork.map(([motif, crop]) => <svg key={motif} className={`dj-print-${motif}`} viewBox={crop}>
+      <image href={asset('dj-tattoo-frame.png')} width="1536" height="1024" />
+    </svg>)}
+  </div>
+}
+
 function TrackMarquee({ title }: { title: string }) {
   const windowRef = useRef<HTMLSpanElement>(null)
   const titleRef = useRef<HTMLSpanElement>(null)
@@ -431,8 +451,13 @@ export function DjVinylPage() {
       <div className="stage"><div className="left-column dj-shell">
         <div className="dj-deck" data-power={power}>
         <div className="dj-body" />
+        <DeckArtwork />
         <div className="dj-left-bank">
-          <div className="dj-power"><HardwareButton className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</HardwareButton><span>POWER</span></div>
+          <div className="dj-power"><HardwareButton className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>
+            <svg className="dj-power-glyph" viewBox="0 -1.5 24 24" aria-hidden="true">
+              <path d="M12 3v8M7.05 6.05a7 7 0 1 0 9.9 0" fill="none" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" />
+            </svg>
+          </HardwareButton><span>POWER</span></div>
           <div className="dj-knob-wrap"><div className="dj-knob-scale">
             <svg className="dj-knob-ticks" viewBox="0 0 100 100" aria-hidden="true">
               {volumeTicks.map(angle => <line key={angle} x1="50" x2="50" y1="1" y2={angle % 30 === 15 || angle % 30 === -15 ? 11 : 7} transform={`rotate(${angle} 50 50)`} />)}

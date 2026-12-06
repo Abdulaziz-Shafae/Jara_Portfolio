@@ -278,3 +278,46 @@
   color:#a9dbab;
   text-shadow:0 0 6px #8af49a90;
 }
+
+.dj-power-button .dj-button-cap{align-content:stretch;place-items:center}
+.dj-power-glyph{display:block;width:55%;height:auto;overflow:visible}
+.dj-power-button[aria-pressed=true] .dj-power-glyph{filter:drop-shadow(0 0 2px #8af49a80)}
+.dj-fader-handle{
+  height:clamp(12px,3.2cqw,21px);
+  border-radius:2px;
+  background:
+    linear-gradient(to bottom,transparent calc(50% - .5px),#e8e7df calc(50% - .5px),#e8e7df calc(50% + .5px),transparent calc(50% + .5px)),
+    repeating-linear-gradient(to bottom,#ffffff0f 0 1px,#0000 1px 3px),
+    linear-gradient(100deg,#141514,#2d2f2c 12%,#20221f 85%,#101110);
+  box-shadow:inset 1px 1px #ffffff35,inset -1px -1px #0009,0 2px 2px #0008;
+  clip-path:polygon(5% 0,95% 0,100% 15%,100% 88%,95% 100%,5% 100%,0 88%,0 15%);
+}
+.dj-printed-art{position:absolute;inset:0 0 1.77%;border-radius:3.31% / 5%;overflow:hidden;pointer-events:none;mix-blend-mode:multiply;opacity:.62}
+.dj-printed-art svg{position:absolute;display:block;height:auto;overflow:hidden}
+.dj-print-snake{width:8%;left:1%;top:4%;rotate:-17deg}
+.dj-print-speaker{width:6%;left:18%;top:3%;rotate:7deg}
+.dj-print-bird{width:7%;right:24%;top:1.5%;rotate:12deg}
+.dj-print-flower{width:6.5%;right:.5%;top:45%;rotate:18deg}
+.dj-print-flourish{width:3.5%;left:.3%;top:37%}
+.dj-print-star{width:2%;right:21%;top:31%}
+.dj-print-headphones{width:6%;left:19%;bottom:3%}
+.dj-print-record{width:6%;right:24%;bottom:5%;rotate:10deg}
+.dj-print-curve{width:12%;right:4%;bottom:2%}
+@media(max-width:700px){
+  .dj-print-snake{width:14%;left:5%;top:3%;rotate:-25deg}
+  .dj-print-speaker{width:12%;left:25%;top:4%}
+  .dj-print-bird{width:12%;right:1%;top:15%}
+  .dj-print-flower{width:13%;left:4%;top:47%}
+  .dj-print-flourish{width:7%;left:1%;top:20%}
+  .dj-print-star{width:4%;right:16%;top:49%}
+  .dj-print-headphones{width:16%;left:39%;top:48%;bottom:auto}
+  .dj-print-record{width:14%;left:54%;right:auto;top:59%;bottom:auto}
+  .dj-print-curve{width:22%;right:3%;bottom:2%}
+}
+.dj-print-snake{clip-path:polygon(0 0,100% 0,100% 49%,59% 49%,59% 100%,0 100%)}
+@media(min-width:701px){
+  .dj-print-record{width:5.5%;right:27%;bottom:5.2%}
+  .dj-print-curve{bottom:-.25%}
+}
+@media(max-width:700px){.dj-print-curve{width:13%;right:1.5%;bottom:2%}}
+@media(max-width:700px){.dj-print-headphones{left:44%}.dj-print-bird{right:3%}}

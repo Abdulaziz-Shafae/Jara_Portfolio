@@ -6,6 +6,7 @@ import { DjScratch } from './djScratch'
 import { time } from './Controls'
 import { asset, displayTitle, listeningOrder, tracks } from './tracks'
 import './dj-vinyl.css'
+import './global-vinyl.css'
 
 const player = getPlayback()
 const scratch = new DjScratch()
@@ -151,22 +152,28 @@ export function DjVinylPage() {
     })
   }
   async function triggerPad(slot: number) {
+    if (player.volume === 0) return
     const file = sampleFiles.current[slot]
     try {
       sampleContext.current ??= new AudioContext()
       await sampleContext.current.resume()
       if (!padOutput.current) {
         padOutput.current = sampleContext.current.createDynamicsCompressor()
-        padOutput.current.threshold.value = -9
+        padOutput.current.threshold.value = -6
         padOutput.current.ratio.value = 12
         padOutput.current.attack.value = .002
-        padOutput.current.connect(sampleContext.current.destination)
+        const ceiling = sampleContext.current.createWaveShaper()
+        ceiling.curve = Float32Array.from({ length: 1025 }, (_, index) => {
+          const sample = index / 512 - 1
+          return .88 * Math.tanh(sample / .88)
+        })
+        padOutput.current.connect(ceiling).connect(sampleContext.current.destination)
       }
       if (!file) {
         const context = sampleContext.current, now = context.currentTime
         const gain = context.createGain()
         gain.connect(padOutput.current)
-        gain.gain.setValueAtTime(Math.max(.001, player.volume * [1, 1.45, 1.65, 1.35][slot]), now)
+        gain.gain.setValueAtTime(Math.max(.001, Math.sqrt(player.volume) * [1.6, 2.45, 2.8, 2.15][slot]), now)
         gain.gain.exponentialRampToValueAtTime(.001, now + (slot === 0 ? .34 : slot === 1 ? .19 : slot === 2 ? .09 : .23))
         if (slot === 0) {
           const tone = context.createOscillator()
@@ -181,12 +188,13 @@ export function DjVinylPage() {
           const noise = context.createBufferSource(), filter = context.createBiquadFilter()
           noise.buffer = buffer
           filter.type = slot === 1 ? 'bandpass' : 'highpass'
-          filter.frequency.value = slot === 1 ? 1700 : slot === 2 ? 7000 : 2400
+          filter.frequency.value = slot === 1 ? 1500 : slot === 2 ? 5900 : 2100
+          filter.Q.value = slot === 1 ? .45 : .7
           noise.connect(filter).connect(gain); noise.start(now); noise.stop(now + (slot === 2 ? .1 : .24))
           if (slot === 3) {
             const second = context.createGain()
             second.gain.setValueAtTime(0, now)
-            second.gain.setValueAtTime(Math.max(.001, player.volume * .85), now + .045)
+            second.gain.setValueAtTime(Math.max(.001, player.volume * 1.2), now + .045)
             second.gain.exponentialRampToValueAtTime(.001, now + .18)
             filter.connect(second).connect(padOutput.current)
           }
@@ -232,7 +240,16 @@ export function DjVinylPage() {
       </section></div>
     </section> : <><header className="dj-heading"><h1>{section === 'fashion' ? 'Fashion' : 'Press'}<span>.</span></h1></header>
       <section className="dj-feature"><img src={section === 'fashion' ? '/lab/tattoo-glow.webp' : '/lab/press-magazine.webp'} alt={section === 'fashion' ? 'JARA tattoo artwork' : 'JARA press magazine'} /></section></>}
-    <aside className="dj-mini"><img src={asset(current.artwork)} alt="" /><div><strong>{displayTitle(current)}</strong><div className="dj-mini-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div></div><button aria-label="Previous track" onClick={() => step(-1)}>⏮</button><button aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</button><button aria-label="Next track" onClick={() => step(1)}>⏭</button><button aria-label="Expand controller" onClick={() => { if (section !== 'deck') navigate('deck'); setExpanded(true) }}>⤢</button></aside>
+    {(!expanded || section !== 'deck') && <aside className="dj-vinyl-dock global-player-dock" data-presentation="mini">
+      <button className="mini global-vinyl" aria-label="Expand controller" onClick={() => {
+        if (section !== 'deck') navigate('deck')
+        setExpanded(true)
+        requestAnimationFrame(() => wheel.current?.scrollIntoView({ block: 'center' }))
+      }}>
+        <span className="global-vinyl-face" data-playing={playing}><img className="mini-art" src={asset(current.artwork)} alt="" /></span>
+        <span className="global-vinyl-light" />
+      </button>
+    </aside>}
     {status && <p className="dj-status" role="status">{status}</p>}
   </main>
 }

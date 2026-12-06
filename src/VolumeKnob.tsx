@@ -4,19 +4,32 @@ export function VolumeKnob({ style, volume, onChange }: {
   style: CSSProperties; volume: number; onChange: (volume: number) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const drag = useRef<{ id: number; x: number; y: number; value: number; time: number }>(null)
+  const drag = useRef<{ id: number; angle: number | null; value: number }>(null)
+
+  function pointerAngle(event: PointerEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = event.clientX - bounds.left - bounds.width / 2
+    const y = event.clientY - bounds.top - bounds.height / 2
+    if (Math.hypot(x, y) < Math.min(bounds.width, bounds.height) * 0.18) return null
+    return Math.atan2(y, x)
+  }
 
   function move(event: PointerEvent<HTMLDivElement>) {
     const active = drag.current
     if (active?.id !== event.pointerId) return
-    const elapsed = Math.max(4, Math.min(32, event.timeStamp - active.time))
-    const distance = (event.clientX - active.x) * 0.65 + active.y - event.clientY
-    const limit = elapsed * 0.0012
-    const delta = Math.max(-limit, Math.min(limit, distance / 240))
-    active.value = Math.max(0, Math.min(1, active.value + delta))
-    active.x = event.clientX
-    active.y = event.clientY
-    active.time = event.timeStamp
+    const angle = pointerAngle(event)
+    if (angle === null) {
+      active.angle = null
+      return
+    }
+    if (active.angle === null) {
+      active.angle = angle
+      return
+    }
+    const difference = angle - active.angle
+    const delta = Math.atan2(Math.sin(difference), Math.cos(difference)) * 180 / Math.PI
+    active.angle = angle
+    active.value = Math.max(0, Math.min(1, active.value + delta / 270))
     onChange(active.value)
   }
 
@@ -30,7 +43,7 @@ export function VolumeKnob({ style, volume, onChange }: {
         event.preventDefault()
         input.current?.focus({ preventScroll: true })
         event.currentTarget.setPointerCapture(event.pointerId)
-        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, value: volume, time: event.timeStamp }
+        drag.current = { id: event.pointerId, angle: pointerAngle(event), value: volume }
       }}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
     <span style={{ transform: `rotate(${-135 + volume * 270}deg)` }} />

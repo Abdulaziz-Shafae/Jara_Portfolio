@@ -86,7 +86,7 @@ test('auditions the effects and persists, copies and resets settings', async ({ 
   await expect(page.getByRole('checkbox', { name: 'Enable sound effects' })).toBeChecked()
 })
 
-test('damps knob drags, respects the stops and ticks at a detent', async ({ page, hasTouch, browserName }) => {
+test('tracks circular knob gestures, stops and detents', async ({ page, hasTouch, browserName }) => {
   const read = await probeAudio(page)
   await page.goto('/poc/vinyl-player')
   const knob = page.locator('.knob input')
@@ -94,7 +94,10 @@ test('damps knob drags, respects the stops and ticks at a detent', async ({ page
   const angle = () => page.locator('.knob span').evaluate(el => (el as HTMLElement).style.transform)
   await knob.scrollIntoViewIfNeeded()
   const box = (await knob.boundingBox())!
-  const point = { x: box.x + box.width * 0.8, y: box.y + box.height / 2 }
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const radius = box.width * 0.4
+  const point = { x: center.x + radius, y: center.y }
+  const around = (degrees: number) => ({ x: center.x + radius * Math.cos(degrees * Math.PI / 180), y: center.y + radius * Math.sin(degrees * Math.PI / 180) })
   const cdp = hasTouch && browserName === 'chromium' ? await page.context().newCDPSession(page) : null
   if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
   else {
@@ -102,7 +105,7 @@ test('damps knob drags, respects the stops and ticks at a detent', async ({ page
     await page.mouse.down()
   }
   await expect(knob).toHaveValue('80')
-  const next = { x: point.x, y: point.y + 72 }
+  const next = around(-54)
   if (cdp) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [next] })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
@@ -112,8 +115,25 @@ test('damps knob drags, respects the stops and ticks at a detent', async ({ page
   }
   const damped = Number(await knob.inputValue())
   expect(damped).toBeLessThan(80)
-  expect(damped).toBeGreaterThanOrEqual(76)
+  expect(damped).toBeGreaterThanOrEqual(59)
+  expect(damped).toBeLessThanOrEqual(61)
   await expect(slider).toHaveValue(String(damped))
+  await slider.fill('50')
+  if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  else { await page.mouse.move(point.x, point.y); await page.mouse.down() }
+  for (const degrees of [45, 90, 45, -45, -90, -135, -179, 179, 135]) {
+    const target = around(degrees)
+    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [target] })
+    else await page.mouse.move(target.x, target.y)
+  }
+  await expect(knob).toHaveValue('50')
+  const nearCenter = { x: center.x + 1, y: center.y + 1 }
+  if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [nearCenter] })
+  else await page.mouse.move(nearCenter.x, nearCenter.y)
+  await expect(knob).toHaveValue('50')
+  if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+  else await page.mouse.up()
+  await expect(slider).toHaveValue(await knob.inputValue())
   await knob.press('Home')
   await knob.press('ArrowLeft')
   await expect(slider).toHaveValue('0')

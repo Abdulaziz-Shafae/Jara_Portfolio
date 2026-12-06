@@ -110,6 +110,7 @@ test.describe('cold mobile audio', () => {
         }
         await expect(progress).toHaveAttribute('max', '1')
         const panel = page.locator('.panel')
+        await page.evaluate(() => document.fonts.ready)
         const height = await panel.evaluate(el => el.clientHeight)
         const fraction = .56
         await dragOnMobile(page, fraction)

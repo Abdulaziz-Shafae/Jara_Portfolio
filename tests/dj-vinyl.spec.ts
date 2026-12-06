@@ -4,7 +4,7 @@ test('isolated DJ deck responds to controls and mini player', async ({ page }) =
   await page.goto('/poc/dj-vinyl-player')
   await expect(page.getByRole('heading', { name: 'MUSIC', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Record collection' }).getByRole('button')).toHaveCount(6)
-  await expect(page.locator('.dj-tattoos')).toHaveAttribute('src', '/music/f9716.png')
+  await expect(page.locator('.dj-deck img[src$="f9716.png"]')).toHaveCount(0)
   await expect(page.locator('.tonearm')).toHaveCount(0)
   await page.getByRole('button', { name: 'View' }).click()
   await expect(page.locator('.dj-lcd')).toBeVisible()
@@ -31,6 +31,42 @@ test('isolated DJ deck responds to controls and mini player', async ({ page }) =
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeFocused()
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', await page.locator('body').evaluate(el => el.clientWidth))
+})
+
+test('track bar starts paused playback and scrubs while playing', async ({ page, hasTouch }) => {
+  await page.goto('/poc/dj-vinyl-player')
+  await expect(page.locator('.dj-timing')).toContainText('2:30')
+  const seek = page.getByRole('slider', { name: 'Seek track' })
+  await seek.scrollIntoViewIfNeeded()
+  const box = (await seek.boundingBox())!
+  const y = box.y + box.height / 2
+  const x = (fraction: number) => box.x + box.width * fraction
+  const transport = page.locator('.dj-transport')
+  await expect(transport.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  if (hasTouch) await page.touchscreen.tap(x(.3), y)
+  else await page.mouse.click(x(.3), y)
+  await expect(transport.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  const progress = () => seek.evaluate(element => (element as HTMLInputElement).valueAsNumber)
+  await expect.poll(progress).toBeGreaterThan(.26)
+  await expect.poll(progress).toBeLessThan(.39)
+  if (hasTouch) {
+    const cdp = await page.context().newCDPSession(page)
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x(.32), y }] })
+      for (const fraction of [.42, .52, .62, .72]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x(fraction), y }] })
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } finally { await cdp.detach() }
+  } else {
+    await page.mouse.move(x(.32), y)
+    await page.mouse.down()
+    await page.mouse.move(x(.72), y, { steps: 8 })
+    await page.mouse.up()
+  }
+  await expect.poll(progress).toBeGreaterThan(.66)
+  await expect.poll(progress).toBeLessThan(.8)
+  await expect(transport.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
 })
 
 test('four pads trigger immediate generated sounds', async ({ page }) => {

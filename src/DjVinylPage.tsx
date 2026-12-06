@@ -120,12 +120,23 @@ export function DjVinylPage() {
   function toggle() {
     if (!power) return
     if (ejected) { select(index); return }
-    if (player.paused) void player.play().catch(() => setStatus('Audio could not start.'))
+    if (player.paused) void player.play().catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setStatus('Audio could not start.')
+    })
     else player.pause()
   }
   function changeTempo(rate: number) {
     player.setPlaybackRate(rate)
     setTempo(rate)
+  }
+  function scrubTrack(fraction: number) {
+    if (!power || ejected || drag.current) return
+    const length = player.duration
+    // Keep the requested position even if the browser is still loading metadata.
+    if (length) player.seek(Math.min(length * fraction, Math.max(0, length - .001)))
+    else player.seekToGroove(Math.min(fraction, .99999))
+    setPosition(length ? player.time : lcdDuration * fraction)
+    if (player.paused) toggle()
   }
   const popup = <GlobalPlayer continuous={continuous}
     onContinuous={enabled => { player.setContinuous(enabled); setContinuous(enabled) }}
@@ -264,9 +275,9 @@ export function DjVinylPage() {
       <header className="title"><h1 id="dj-music-title">MUSIC</h1><p>Produced and creative-directed by Jara.</p></header>
       <div className="stage"><div className="left-column dj-shell">
         <div className="dj-deck" data-power={power}>
-        <div className="dj-body" /><div className="dj-tattoo-mask"><img className="dj-tattoos" src={asset('f9716.png')} alt="" /></div>
+        <div className="dj-body" />
         <div className="dj-left-bank">
-          <div className="dj-power"><button className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</button><span>POWER</span><i data-on={power} /></div>
+          <div className="dj-power"><button className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>⏻</button><span>POWER</span></div>
           <div className="dj-knob-wrap"><div className="dj-knob-scale">
             <svg className="dj-knob-ticks" viewBox="0 0 100 100" aria-hidden="true">
               {volumeTicks.map(angle => <line key={angle} x1="50" x2="50" y1="1" y2={angle % 30 === 15 || angle % 30 === -15 ? 11 : 7} transform={`rotate(${angle} 50 50)`} />)}
@@ -295,7 +306,14 @@ export function DjVinylPage() {
               <progress aria-label="Playback progress" max={lcdDuration || 1} value={position} />
             </div>
           </div> : <img src={asset(current.artwork)} alt={displayTitle(current) + ' cover'} />}</div></div><div className="dj-spindle" /></div>
-        <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button><div className="dj-wave" aria-hidden="true">{Array.from({ length: 34 }, (_, n) => <i key={n} style={{ height: (18 + (n * 17 % 61)) + '%' }} />)}</div><div className="dj-timing">{time(position)} / {time(duration)}</div><div className="dj-progress"><i style={{ width: (duration ? position / duration * 100 : 0) + '%' }} /></div>
+        <div className="dj-display"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><strong>{displayTitle(current)}</strong></button>
+          <input className="dj-track-progress" type="range" aria-label="Seek track" aria-valuetext={`${time(position)} of ${time(lcdDuration)}`}
+            min="0" max="1" step=".001" value={lcdDuration ? Math.min(1, position / lcdDuration) : 0}
+            disabled={!power || ejected}
+            style={{ '--played': `${lcdDuration ? Math.min(100, position * 100 / lcdDuration) : 0}%` } as CSSProperties}
+            onChange={event => scrubTrack(event.currentTarget.valueAsNumber)}
+            onPointerUp={event => { if (player.paused) scrubTrack(event.currentTarget.valueAsNumber) }} />
+          <div className="dj-timing">{time(position)} / {time(duration)}</div>
           {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
         <div className="dj-tempo">
           <strong>TEMPO</strong>

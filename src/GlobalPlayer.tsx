@@ -1,10 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Controls, time, type ControlsProps } from './Controls'
 import { asset, displayTitle, listeningOrder, trackDurations, tracks } from './tracks'
 
 type Presentation = 'inline' | 'mini' | 'expanded'
 
-export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
+function alignRecord(surface: HTMLDivElement, target: DOMRect) {
+  surface.style.setProperty('--record-x', `${target.left}px`)
+  surface.style.setProperty('--record-y', `${target.top}px`)
+  surface.style.setProperty('--record-size', `${target.width}px`)
+}
+
+export function GlobalPlayer({ controls, continuous, onContinuous, onSelect, platterRecord }: {
+  platterRecord?: RefObject<HTMLDivElement | null>
   controls: ControlsProps
   continuous: boolean
   onContinuous: (enabled: boolean) => void
@@ -24,22 +31,37 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
     if (current.current === next) return
     if (next !== 'expanded') setListOpen(false)
     if (next === 'expanded') dock.current!.style.setProperty('--dock-height', dock.current!.offsetHeight + 'px')
-    previous.current = animate ? vinyl.current!.getBoundingClientRect() : null
+    previous.current = animate ? (platterRecord?.current ?? vinyl.current!).getBoundingClientRect() : null
     current.current = next
     setPresentation(next)
   }
 
   useLayoutEffect(() => {
     const record = vinyl.current!
+    const platter = platterRecord?.current
+    const interrupted = animation.current?.playState === 'running'
     animation.current?.cancel()
+    if (platter) {
+      delete platter.dataset.travelling
+      platter.dataset.presentation = presentation
+      alignRecord(platter, record.getBoundingClientRect())
+    }
     const from = previous.current
     previous.current = null
     if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const to = record.getBoundingClientRect()
-      animation.current = record.animate([
+      const surface = platter ?? record
+      const to = surface.getBoundingClientRect()
+      const duration = presentation === 'expanded' ? 620 : 680
+      const distance = Math.hypot(from.left - to.left, from.top - to.top, from.width - to.width)
+      if (platter) platter.dataset.travelling = 'true'
+      animation.current = surface.animate([
         { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
         { transform: 'none' },
-      ], { duration: presentation === 'expanded' ? 620 : 680, easing: 'cubic-bezier(.22,.74,.25,1)' })
+      ], {
+        duration: platter && interrupted ? Math.min(duration, Math.max(240, distance * 1.35)) : duration,
+        easing: platter ? interrupted ? 'cubic-bezier(.24,.48,.32,1)' : 'cubic-bezier(.42,.12,.24,1)' : 'cubic-bezier(.22,.74,.25,1)',
+      })
+      if (platter) animation.current.onfinish = () => { delete platter.dataset.travelling }
     }
     if (focusedByButton.current) {
       focusedByButton.current = false
@@ -51,6 +73,15 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect }: {
   useLayoutEffect(() => {
     const element = dock.current!
     function measure(animate = true) {
+      const platter = platterRecord?.current
+      if (platter) {
+        const bounds = platter.parentElement!.getBoundingClientRect()
+        const visible = Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0)
+        if (current.current === 'inline' && visible <= 14) present('mini', animate)
+        else if (current.current !== 'inline' && visible >= Math.min(96, bounds.height / 2)) present('inline', animate)
+        else if (current.current !== 'inline' && animation.current?.playState !== 'running') alignRecord(platter, vinyl.current!.getBoundingClientRect())
+        return
+      }
       const top = element.getBoundingClientRect().top + 24
       const bottom = top + 44
       if (current.current === 'inline') {

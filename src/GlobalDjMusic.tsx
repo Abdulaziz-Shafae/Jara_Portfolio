@@ -4,7 +4,7 @@ import { VolumeKnob } from './VolumeKnob'
 import { getPlayback } from './audio'
 import { DjScratch } from './djScratch'
 import { time } from './Controls'
-import { GlobalDjPlayer } from './GlobalDjPlayer'
+import { GlobalPlayer } from './GlobalPlayer'
 import { asset, displayTitle, listeningOrder, trackDurations, tracks } from './tracks'
 import './global-dj-deck.css'
 import './global-dj-vinyl.css'
@@ -142,7 +142,11 @@ export function GlobalDjMusic() {
   useEffect(() => {
     let cancelled = false
     setScratchSource('')
-    void scratch.prepare(current.audio).then(() => { if (!cancelled && scratch.ready) { setScratchSource(current.audio); setStatus('') } })
+    const source = new URL(current.audio)
+    const scratchUrl = location.hostname.endsWith('.pages.dev')
+      ? new URL(`/poc/global-dj-vinyl-player/scratch${source.pathname}`, location.origin).href
+      : source.href
+    void scratch.prepare(scratchUrl).then(() => { if (!cancelled && scratch.ready) { setScratchSource(current.audio); setStatus('') } })
       .catch(() => { if (!cancelled) setStatus('Scratch audio could not be loaded or decoded for this track.') })
     return () => { cancelled = true }
   }, [current.audio])
@@ -264,7 +268,7 @@ export function GlobalDjMusic() {
     setPosition(length ? player.time : lcdDuration * fraction)
     if (player.paused) toggle()
   }
-  const popup = <GlobalDjPlayer record={sharedRecord} continuous={continuous}
+  const popup = <GlobalPlayer platterRecord={sharedRecord} continuous={continuous}
     onContinuous={enabled => { player.setContinuous(enabled); setContinuous(enabled) }}
     onSelect={select}
     controls={{
@@ -485,7 +489,7 @@ export function GlobalDjMusic() {
         <div className="dj-transport"><HardwareButton className="dj-button" aria-label="Previous track" onClick={() => step(-1)}>◀Ⅰ</HardwareButton><HardwareButton className="dj-button dj-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</HardwareButton><HardwareButton className="dj-button" aria-label="Next track" onClick={() => step(1)}>Ⅰ▶</HardwareButton></div>
         <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><HardwareButton className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></HardwareButton><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
       </div>
-      <div className="dj-vinyl-dock">{popup}</div>
+      {popup}
       </div><section className="crate" aria-label="Record collection">
         <h2>THE CRATE <span>· 06 RECORDS</span></h2>
         <div className="slots">{tracks.map((track, slot) => <button key={track.title} className="slot"
@@ -509,4 +513,3 @@ export function GlobalDjMusic() {
     {status && <p className="dj-status" role="status">{status}</p>}
   </div>
 }
-

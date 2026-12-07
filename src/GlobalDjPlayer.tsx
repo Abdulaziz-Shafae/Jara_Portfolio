@@ -33,15 +33,28 @@ export function GlobalDjPlayer({ controls, continuous, onContinuous, onSelect, r
 
   useLayoutEffect(() => {
     const surface = record.current!
+    const deck = surface.closest<HTMLElement>('.dj-deck')!
+    const leavingPopup = deck.dataset.popupMotion === 'open' && presentation === 'mini'
+    deck.dataset.popupMotion = presentation === 'expanded' ? 'open' : leavingPopup ? 'closing' : ''
+    const interrupted = animation.current?.playState === 'running'
     animation.current?.cancel()
     const from = previous.current
     previous.current = null
-    if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (from && from.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const to = surface.getBoundingClientRect()
+      if (!to.width) return
+      const distance = Math.hypot(from.left - to.left, from.top - to.top, from.width - to.width)
+      const duration = presentation === 'expanded' ? 620 : 680
       animation.current = surface.animate([
         { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
         { transform: 'none' },
-      ], { duration: presentation === 'expanded' ? 620 : 680, easing: 'cubic-bezier(.22,.74,.25,1)' })
+      ], {
+        duration: interrupted ? Math.min(duration, Math.max(240, distance * 1.35)) : duration,
+        easing: interrupted ? 'cubic-bezier(.24,.48,.32,1)' : 'cubic-bezier(.42,.12,.24,1)',
+      })
+      if (leavingPopup) animation.current.onfinish = () => { delete deck.dataset.popupMotion }
+    } else if (leavingPopup) {
+      delete deck.dataset.popupMotion
     }
     if (focusedByButton.current) {
       focusedByButton.current = false
@@ -53,12 +66,15 @@ export function GlobalDjPlayer({ controls, continuous, onContinuous, onSelect, r
   useLayoutEffect(() => {
     const element = dock.current!
     const anchor = element.closest('.left-column')!
+    const deck = anchor.querySelector<HTMLElement>('.dj-deck')!
     function measure(animate = true) {
       const top = anchor.getBoundingClientRect().top
-      const bottom = top + anchor.clientWidth / 1.5
+      const [width, height = 1] = getComputedStyle(deck).aspectRatio.split('/').map(Number)
+      const bottom = top + anchor.clientWidth * height / width
+      const visible = Math.min(bottom, innerHeight) - Math.max(top, 0)
       if (current.current === 'inline') {
-        if (bottom <= 14 || top >= innerHeight - 14) present('mini', animate)
-      } else if (top >= 12 && bottom <= innerHeight - 12) {
+        if (visible <= 14) present('mini', animate)
+      } else if (visible >= Math.min(96, (bottom - top) / 2)) {
         present('inline', animate)
       }
     }

@@ -11,13 +11,13 @@
   bottom: var(--floating-bottom);
   width: min(420px, calc(100vw - 32px));
 }
-.global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-shell::before {
+.global-dj-music:has(.global-player-dock[data-presentation=expanded], .dj-deck[data-popup-motion=closing]) .dj-shell::before {
   content: '';
   display: block;
   aspect-ratio: 1.5;
 }
 .global-dj-music .global-player-dock[data-presentation=expanded] { min-height: 0; }
-.global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-deck {
+.global-dj-music:has(.global-player-dock[data-presentation=expanded], .dj-deck[data-popup-motion=closing]) .dj-deck {
   position: fixed;
   z-index: 31;
   right: max(14px, env(safe-area-inset-right));
@@ -29,8 +29,8 @@
   animation: global-panel-reveal 350ms ease-out both;
 }
 @media (max-width: 700px) {
-  .global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-shell::before { aspect-ratio: 390 / 880; }
-  .global-dj-music:has(.global-player-dock[data-presentation=expanded]) .dj-deck {
+  .global-dj-music:has(.global-player-dock[data-presentation=expanded], .dj-deck[data-popup-motion=closing]) .dj-shell::before { aspect-ratio: 390 / 880; }
+  .global-dj-music:has(.global-player-dock[data-presentation=expanded], .dj-deck[data-popup-motion=closing]) .dj-deck {
     width: min(390px, calc(100vw - 28px), calc((100dvh - 230px) * .443));
     right: 14px;
     bottom: 210px;
@@ -42,3 +42,17 @@
 .global-dj-music .dj-shared-record[data-presentation=mini] { position:fixed; inset:auto; right:var(--floating-right); bottom:var(--floating-bottom); width:var(--floating-size); height:var(--floating-size); z-index:32; pointer-events:none; }
 .global-dj-music .global-vinyl-face,.global-dj-music .global-vinyl-light { opacity:0; }
 .global-dj-music .dj-deck { animation:none!important; }
+
+.global-dj-music .dj-deck[data-popup-motion=open] > :not(.dj-wheel),
+.global-dj-music .dj-deck[data-popup-motion=open] .dj-wheel > :not(.dj-shared-record) {
+  animation: global-panel-reveal 620ms cubic-bezier(.42,.12,.24,1) both;
+}
+.global-dj-music .dj-deck[data-popup-motion=closing] { pointer-events:none; }
+.global-dj-music .dj-deck[data-popup-motion=closing] > :not(.dj-wheel),
+.global-dj-music .dj-deck[data-popup-motion=closing] .dj-wheel > :not(.dj-shared-record) {
+  animation: global-panel-reveal 240ms ease-out reverse both;
+}
+.global-dj-music .dj-shared-record { box-shadow: 1px 4px 9px #0007; }
+@media (prefers-reduced-motion: reduce) {
+  .global-dj-music .dj-deck[data-popup-motion] * { animation: none !important; }
+}

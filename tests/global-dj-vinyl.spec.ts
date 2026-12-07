@@ -34,5 +34,8 @@ test('global DJ page keeps playback and route while opening the deck', async ({ 
   await page.getByRole('button', { name: 'Minimize Now Playing' }).click()
   await expect(page.locator('.global-player-dock')).toHaveAttribute('data-presentation', 'mini')
   expect(Math.abs(await page.evaluate(() => scrollY) - scrollBeforePopup)).toBeLessThan(2)
+  await page.getByRole('link', { name: 'music', exact: true }).click()
+  await expect(page.locator('.dj-shared-record')).toHaveAttribute('data-presentation', 'inline')
+  await expect(page.locator('.dj-shared-record')).toBeInViewport()
   expect(await page.evaluate(() => (window as Window & { __audioInstances?: number }).__audioInstances)).toBe(1)
 })

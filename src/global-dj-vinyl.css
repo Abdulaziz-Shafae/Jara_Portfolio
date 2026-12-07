@@ -2,9 +2,33 @@
 .global-dj-music .dj-shell { max-height:none; }
 .global-dj-music .global-player-dock[data-presentation=inline] .panel { visibility:hidden; }
 .global-dj-music .dj-wheel { filter:none; }
+.global-dj-music .dj-wheel::after { box-shadow:none; }
 .global-dj-music .dj-shared-record {
   position:absolute; inset:5%; border-radius:50%; transform-origin:top left;
-  z-index:6; box-shadow:1px 4px 9px #0007;
+  z-index:6; container-type:inline-size;
+}
+.global-dj-music .dj-shared-record::before {
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  box-shadow:.32cqw 1.28cqw 2.88cqw #0007;
+}
+.global-dj-music .dj-shared-record::after {
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  box-shadow:0 0 0 .64cqw #111, inset 0 .64cqw .96cqw #ffffff44;
+  mask:radial-gradient(circle closest-side, transparent 36%, #000 37%);
+}
+.global-dj-music .dj-shared-record .dj-label { box-shadow:0 0 0 .64cqw #050505; }
+.global-dj-music .dj-shared-record .dj-label img { position:absolute; inset:0; }
+.global-dj-music .dj-shared-record .dj-spindle {
+  inset:47.78%; width:auto; height:auto;
+  box-shadow:.32cqw .64cqw .64cqw #0009;
+}
+.global-dj-music .dj-shared-record[data-presentation=inline] .dj-lcd {
+  font-size:clamp(8px, 5.77cqw, 18px);
+}
+@media (max-width:700px) {
+  .global-dj-music .dj-shared-record[data-presentation=inline] .dj-lcd {
+    font-size:clamp(8px, 3.95cqw, 18px);
+  }
 }
 .global-dj-music .dj-shared-record .dj-disc,
 .global-dj-music .dj-shared-record .dj-mounted-reflection { inset:0; }
@@ -17,8 +41,4 @@
 .global-dj-music .dj-wheel:has(.dj-shared-record[data-travelling]) { z-index:10; }
 .global-dj-music .global-player-dock .global-vinyl-face,
 .global-dj-music .global-player-dock .global-vinyl-light { opacity:0; }
-.dj-popup-vinyl { position:absolute; inset:0; opacity:0; transition:opacity 160ms ease; }
-.dj-popup-vinyl .global-vinyl-face { animation:none; transform:rotate(var(--angle,0deg)); }
-.dj-popup-vinyl img { position:absolute; inset:30%; width:40%; height:40%; border-radius:50%; }
-.dj-shared-record[data-presentation=expanded]:not([data-travelling]) .dj-popup-vinyl { opacity:1; }
-@media (prefers-reduced-motion: reduce) { .dj-popup-vinyl { transition:none; } }
+.global-dj-music .global-player-dock[data-presentation=mini] .global-vinyl { box-shadow:none; }

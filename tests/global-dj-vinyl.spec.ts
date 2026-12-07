@@ -1,5 +1,30 @@
 import { test, expect } from '@playwright/test'
 
+test('the same vinyl surface is used on the platter, floating and in the popup', async ({ page }, info) => {
+  await page.goto('/poc/global-dj-vinyl-player/music')
+  const record = page.locator('.dj-shared-record')
+  const original = await record.elementHandle()
+  const capture = async (state: string) => {
+    await expect(record).toHaveAttribute('data-presentation', state)
+    await expect(record).not.toHaveAttribute('data-travelling', 'true')
+    expect(await record.evaluate((node, first) => node === first, original)).toBe(true)
+    await record.locator('.dj-label img').evaluate((image: HTMLImageElement) => image.decode())
+    await record.screenshot({ path: `artifacts/poc061-vinyl-${state}-${info.project.name}.png` })
+    return record.evaluate(node => {
+      const width = node.getBoundingClientRect().width
+      const ratio = (selector: string) => Math.round(node.querySelector(selector)!.getBoundingClientRect().width / width * 100)
+      return [ratio('.dj-label'), ratio('.dj-spindle'), ratio('.dj-grooves'),
+        getComputedStyle(node.querySelector('.dj-disc')!).transform,
+        getComputedStyle(node.querySelector('.dj-mounted-reflection')!).backgroundImage]
+    })
+  }
+  const platter = await capture('inline')
+  await page.getByRole('link', { name: 'fashion', exact: true }).click()
+  expect(await capture('mini')).toEqual(platter)
+  await page.getByRole('button', { name: 'Open Now Playing' }).click()
+  expect(await capture('expanded')).toEqual(platter)
+})
+
 test('global DJ page keeps playback and route while opening the deck', async ({ page }, info) => {
   await page.addInitScript(() => {
     const NativeAudio = window.Audio

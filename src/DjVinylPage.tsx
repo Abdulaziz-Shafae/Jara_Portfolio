@@ -138,7 +138,11 @@ export function DjVinylPage() {
   useEffect(() => {
     let cancelled = false
     setScratchSource('')
-    void scratch.prepare(current.audio).then(() => { if (!cancelled && scratch.ready) { setScratchSource(current.audio); setStatus('') } })
+    const source = new URL(current.audio)
+    const scratchUrl = location.hostname.endsWith('.pages.dev')
+      ? new URL(`/poc/global-dj-vinyl-player/scratch${source.pathname}`, location.origin).href
+      : source.href
+    void scratch.prepare(scratchUrl).then(() => { if (!cancelled && scratch.ready) { setScratchSource(current.audio); setStatus('') } })
       .catch(() => { if (!cancelled) setStatus('Scratch audio could not be loaded or decoded for this track.') })
     return () => { cancelled = true }
   }, [current.audio])
@@ -503,3 +507,4 @@ export function DjVinylPage() {
     {status && <p className="dj-status" role="status">{status}</p>}
   </main>
 }
+

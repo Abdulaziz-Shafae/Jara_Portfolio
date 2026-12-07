@@ -31,6 +31,15 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect, pla
     if (current.current === next) return
     if (next !== 'expanded') setListOpen(false)
     if (next === 'expanded') dock.current!.style.setProperty('--dock-height', dock.current!.offsetHeight + 'px')
+    const platter = platterRecord?.current
+    if (next === 'expanded' && current.current === 'mini' && platter) {
+      const visible = platter.getBoundingClientRect()
+      if (visible.bottom < 0 || visible.top > innerHeight) {
+        animation.current?.cancel()
+        delete platter.dataset.travelling
+        alignRecord(platter, vinyl.current!.getBoundingClientRect())
+      }
+    }
     previous.current = animate ? (platterRecord?.current ?? vinyl.current!).getBoundingClientRect() : null
     current.current = next
     setPresentation(next)
@@ -64,7 +73,10 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect, pla
         duration: platter && interrupted ? Math.min(duration, Math.max(240, distance * 1.35)) : duration,
         easing: platter ? interrupted ? 'cubic-bezier(.24,.48,.32,1)' : 'cubic-bezier(.42,.12,.24,1)' : 'cubic-bezier(.22,.74,.25,1)',
       })
-      if (platter) animation.current.onfinish = () => { delete platter.dataset.travelling }
+      if (platter) animation.current.onfinish = () => {
+        delete platter.dataset.travelling
+        if (presentation !== 'inline') alignRecord(platter, record.getBoundingClientRect())
+      }
     }
     if (focusedByButton.current) {
       focusedByButton.current = false
@@ -176,3 +188,4 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect, pla
       </div>} />
   </div>
 }
+

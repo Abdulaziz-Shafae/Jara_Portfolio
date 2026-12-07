@@ -53,9 +53,12 @@ export function GlobalPlayer({ controls, continuous, onContinuous, onSelect, pla
       const to = surface.getBoundingClientRect()
       const duration = presentation === 'expanded' ? 620 : 680
       const distance = Math.hypot(from.left - to.left, from.top - to.top, from.width - to.width)
+      const scale = platter && presentation === 'inline'
+        ? Number(getComputedStyle(platter).getPropertyValue('--deck-scale')) || 1
+        : 1
       if (platter) platter.dataset.travelling = 'true'
       animation.current = surface.animate([
-        { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+        { transform: `translate(${(from.left - to.left) / scale}px, ${(from.top - to.top) / scale}px) scale(${from.width / to.width})` },
         { transform: 'none' },
       ], {
         duration: platter && interrupted ? Math.min(duration, Math.max(240, distance * 1.35)) : duration,

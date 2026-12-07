@@ -1,40 +1,46 @@
 .global-dj-music.dj-page[data-section=deck] { padding:0; background:transparent; min-height:0; }
 .global-dj-music .dj-shell { max-height:none; }
 .global-dj-music .global-player-dock[data-presentation=inline] .panel { visibility:hidden; }
-.global-dj-music .dj-wheel { filter:none; }
-.global-dj-music .dj-wheel::after { box-shadow:none; }
+.global-dj-music .global-player-dock[data-presentation=inline] .panel { grid-template-columns:minmax(0,1fr); }
+.global-dj-music .dj-wheel:has(.dj-shared-record:not([data-presentation=inline])) { filter:none; }
+.global-dj-music .dj-wheel:has(.dj-shared-record:not([data-presentation=inline]), .dj-shared-record[data-travelling])::after { box-shadow:none; }
 .global-dj-music .dj-shared-record {
   position:absolute; inset:5%; border-radius:50%; transform-origin:top left;
   z-index:6; container-type:inline-size;
 }
-.global-dj-music .dj-shared-record::before {
+.global-dj-music .dj-shared-record[data-presentation=inline]:not([data-travelling]) {
+  z-index:auto; container-type:normal;
+}
+.global-dj-music .dj-shared-record:not([data-presentation=inline])::before {
   content:''; position:absolute; inset:0; border-radius:inherit;
   box-shadow:.32cqw 1.28cqw 2.88cqw #0007;
 }
-.global-dj-music .dj-shared-record::after {
+.global-dj-music .dj-shared-record:is(:not([data-presentation=inline]), [data-travelling])::after {
   content:''; position:absolute; inset:0; border-radius:inherit;
   box-shadow:0 0 0 .64cqw #111, inset 0 .64cqw .96cqw #ffffff44;
   mask:radial-gradient(circle closest-side, transparent 36%, #000 37%);
 }
-.global-dj-music .dj-shared-record .dj-label { box-shadow:0 0 0 .64cqw #050505; }
+.global-dj-music .dj-shared-record:not([data-presentation=inline]) .dj-label { box-shadow:0 0 0 .64cqw #050505; }
 .global-dj-music .dj-shared-record .dj-label img { position:absolute; inset:0; }
 .global-dj-music .dj-shared-record .dj-spindle {
   inset:47.78%; width:auto; height:auto;
+}
+.global-dj-music .dj-shared-record:not([data-presentation=inline]) .dj-spindle {
   box-shadow:.32cqw .64cqw .64cqw #0009;
 }
-.global-dj-music .dj-shared-record[data-presentation=inline] .dj-lcd {
+.global-dj-music .dj-shared-record[data-presentation=inline][data-travelling] .dj-lcd {
   font-size:clamp(8px, 5.77cqw, 18px);
-}
-@media (max-width:700px) {
-  .global-dj-music .dj-shared-record[data-presentation=inline] .dj-lcd {
-    font-size:clamp(8px, 3.95cqw, 18px);
-  }
 }
 .global-dj-music .dj-shared-record .dj-disc,
 .global-dj-music .dj-shared-record .dj-mounted-reflection { inset:0; }
 .global-dj-music .dj-shared-record:not([data-presentation=inline]) {
   position:fixed; inset:auto; left:var(--record-x); top:var(--record-y);
   width:var(--record-size); height:var(--record-size); pointer-events:none;
+  zoom:calc(1 / var(--deck-scale, 1));
+}
+/* The floating record uses viewport coordinates without a transformed containing block. */
+.global-dj-music .dj-deck:has(.dj-shared-record:not([data-presentation=inline])) {
+  transform:none; zoom:var(--deck-scale, 1);
 }
 .global-dj-music .dj-deck:has(.dj-shared-record:not([data-presentation=inline])),
 .global-dj-music .dj-deck:has(.dj-shared-record[data-travelling]) { z-index:32; }

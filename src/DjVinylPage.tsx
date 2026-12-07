@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import gsap from 'gsap'
 import { BackToLab } from './BackToLab'
 import { VolumeKnob } from './VolumeKnob'
@@ -7,7 +7,7 @@ import { DjScratch } from './djScratch'
 import { time } from './Controls'
 import { GlobalPlayer } from './GlobalPlayer'
 import { asset, displayTitle, listeningOrder, trackDurations, tracks } from './tracks'
-import './dj-vinyl.css'
+import { DeckFrame, DeckPower, DeckTempo, HardwareButton } from './DjDeckHardware'
 import './global-vinyl.css'
 import { readEffects, TurntableEffects } from './turntableEffects'
 
@@ -51,17 +51,6 @@ function vinylReflection(surface: HTMLElement, deck: DOMRect, x: number, y: numb
     transparent ${center + spread}%, transparent ${78 - spread / 2}%,
     rgb(220 226 230 / ${strength * .32}) 80%, transparent ${Math.min(100, 86 + spread / 2)}%)`)
   surface.style.setProperty('--vinyl-reflection-hole', `${40 - 4 * mix}%`)
-}
-
-function HardwareButton({ children, ...props }: ComponentProps<'button'>) {
-  return <button type="button" {...props}><span className="dj-button-cap">{children}</span></button>
-}
-
-function DeckArtwork() {
-  return <picture className="dj-printed-art" aria-hidden="true">
-    <source media="(max-width: 700px)" srcSet={asset('dj-ink-mobile.svg')} />
-    <img src={asset('dj-ink-desktop.svg')} alt="" draggable={false} />
-  </picture>
 }
 
 function TrackMarquee({ title }: { title: string }) {
@@ -436,15 +425,9 @@ export function DjVinylPage() {
       <div className="section-label"><span>04</span><span>//</span><span>MUSIC</span><hr /></div>
       <header className="title"><h1 id="dj-music-title">MUSIC</h1><p>Produced and creative-directed by Jara.</p></header>
       <div className="stage"><div className="left-column dj-shell">
-        <div className="dj-deck" data-power={power}>
-        <div className="dj-body" />
-        <DeckArtwork />
+        <DeckFrame power={power}>
         <div className="dj-left-bank">
-          <div className="dj-power"><HardwareButton className="dj-round dj-power-button" aria-label="Power" aria-pressed={power} onClick={() => { if (power) player.pause(); setPower(!power) }}>
-            <svg className="dj-power-glyph" viewBox="0 -1.5 24 24" aria-hidden="true">
-              <path d="M12 3v8M7.05 6.05a7 7 0 1 0 9.9 0" fill="none" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" />
-            </svg>
-          </HardwareButton><span>POWER</span></div>
+          <DeckPower power={power} onToggle={() => { if (power) player.pause(); setPower(!power) }} />
           <div className="dj-knob-wrap"><div className="dj-knob-scale">
             <svg className="dj-knob-ticks" viewBox="0 0 100 100" aria-hidden="true">
               {volumeTicks.map(angle => <line key={angle} x1="50" x2="50" y1="1" y2={angle % 30 === 15 || angle % 30 === -15 ? 11 : 7} transform={`rotate(${angle} 50 50)`} />)}
@@ -490,21 +473,10 @@ export function DjVinylPage() {
             onPointerUp={event => { if (player.paused) scrubTrack(event.currentTarget.valueAsNumber) }} />
           <div className="dj-timing">{time(position)} / {time(duration)}</div></div>
           {picker && <div className="dj-picker">{order.map(slot => <button key={slot} onClick={() => select(slot)}><img src={asset(tracks[slot].artwork)} alt="" />{displayTitle(tracks[slot])}</button>)}</div>}</div>
-        <div className="dj-tempo">
-          <strong>TEMPO</strong>
-          <div className="dj-fader" style={{ '--fader-position': (1.5 - tempo) * 100 + '%' } as CSSProperties}>
-            <div className="dj-fader-handle" aria-hidden="true" />
-            <input aria-label="Tempo" aria-valuetext={Math.round(tempo * 100) + '%'} type="range" min="50" max="150" value={Math.round(tempo * 100)}
-              onChange={event => changeTempo(Number(event.currentTarget.value) / 100)} />
-          </div>
-          <output aria-label="Playback speed">{Math.round(tempo * 100)}%</output>
-          <HardwareButton className="dj-button dj-tempo-reset" aria-label="Tempo reset" data-normal={tempo === 1} onClick={() => changeTempo(1)}>
-            <i aria-hidden="true" /> RESET
-          </HardwareButton>
-        </div>
+        <DeckTempo tempo={tempo} onChange={changeTempo} />
         <div className="dj-transport"><HardwareButton className="dj-button" aria-label="Previous track" onClick={() => step(-1)}>◀Ⅰ</HardwareButton><HardwareButton className="dj-button dj-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</HardwareButton><HardwareButton className="dj-button" aria-label="Next track" onClick={() => step(1)}>Ⅰ▶</HardwareButton></div>
         <div className="dj-pads">{pads.map((label, slot) => <div key={slot}><HardwareButton className="dj-pad" aria-label={label} onClick={() => void triggerPad(slot)} onDoubleClick={() => document.getElementById('dj-sample-' + slot)?.click()} onContextMenu={event => { event.preventDefault(); document.getElementById('dj-sample-' + slot)?.click() }} title="Press to play; double click or right click to replace sample"><span>{label}</span></HardwareButton><input id={'dj-sample-' + slot} type="file" accept="audio/*" aria-label={'Load sample for pad ' + (slot + 1)} onChange={event => { const file = event.currentTarget.files?.[0]; if (!file) return; sampleFiles.current[slot] = file; sampleBuffers.current[slot] = null; const next = [...pads]; next[slot] = file.name.replace(/\.[^.]+$/, '').slice(0, 12); setPads(next) }} /></div>)}</div>
-      </div>
+        </DeckFrame>
       <div className="dj-vinyl-dock">{popup}</div>
       </div><section className="crate" aria-label="Record collection">
         <h2>THE CRATE <span>· 06 RECORDS</span></h2>

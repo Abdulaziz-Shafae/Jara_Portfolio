@@ -36,6 +36,7 @@ test('global DJ page keeps playback and route while opening the deck', async ({ 
   await reference.getByRole('button', { name: 'Open Now Playing' }).click()
   const original = reference.locator('.global-player-dock .panel')
   await expect(original).toBeVisible()
+  await Promise.all([page.evaluate(() => document.fonts.ready.then(() => true)), reference.evaluate(() => document.fonts.ready.then(() => true))])
   expect((await popup.boundingBox())!.width).toBe((await original.boundingBox())!.width)
   expect((await popup.boundingBox())!.height).toBe((await original.boundingBox())!.height)
   await original.screenshot({ path: `artifacts/poc061-popup-reference-${info.project.name}.png` })

@@ -15,4 +15,10 @@
 .global-dj-music .dj-deck:has(.dj-shared-record:not([data-presentation=inline])),
 .global-dj-music .dj-deck:has(.dj-shared-record[data-travelling]) { z-index:32; }
 .global-dj-music .dj-wheel:has(.dj-shared-record[data-travelling]) { z-index:10; }
-.global-dj-music .global-vinyl-face, .global-dj-music .global-vinyl-light { opacity:0; }
+.global-dj-music .global-player-dock .global-vinyl-face,
+.global-dj-music .global-player-dock .global-vinyl-light { opacity:0; }
+.dj-popup-vinyl { position:absolute; inset:0; opacity:0; transition:opacity 160ms ease; }
+.dj-popup-vinyl .global-vinyl-face { animation:none; transform:rotate(var(--angle,0deg)); }
+.dj-popup-vinyl img { position:absolute; inset:30%; width:40%; height:40%; border-radius:50%; }
+.dj-shared-record[data-presentation=expanded]:not([data-travelling]) .dj-popup-vinyl { opacity:1; }
+@media (prefers-reduced-motion: reduce) { .dj-popup-vinyl { transition:none; } }

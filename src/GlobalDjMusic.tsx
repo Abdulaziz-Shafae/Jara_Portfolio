@@ -463,6 +463,10 @@ export function GlobalDjMusic() {
           </div></div>}
           </div>
           {mounted !== null && <div className="dj-record-reflection dj-mounted-reflection" aria-hidden="true" />}
+          <div className="dj-popup-vinyl" aria-hidden="true">
+            <span className="global-vinyl-face">{!ejected && <img src={asset(current.artwork)} alt="" />}</span>
+            <span className="global-vinyl-light" />
+          </div>
           </div><div className="dj-spindle" />
         </div>
         <div className="dj-display"><div className="dj-screen"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><TrackMarquee title={displayTitle(current)} /></button>

@@ -36,3 +36,9 @@
     bottom: 210px;
   }
 }
+.global-dj-music .dj-wheel { filter:none; }
+.global-dj-music .dj-shared-record { position:absolute; inset:5%; border-radius:50%; transform-origin:top left; z-index:6; }
+.global-dj-music .dj-shared-record .dj-disc,.global-dj-music .dj-shared-record .dj-mounted-reflection { inset:0; }
+.global-dj-music .dj-shared-record[data-presentation=mini] { position:fixed; inset:auto; right:var(--floating-right); bottom:var(--floating-bottom); width:var(--floating-size); height:var(--floating-size); z-index:32; pointer-events:none; }
+.global-dj-music .global-vinyl-face,.global-dj-music .global-vinyl-light { opacity:0; }
+.global-dj-music .dj-deck { animation:none!important; }

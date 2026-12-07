@@ -4,7 +4,7 @@ import { VolumeKnob } from './VolumeKnob'
 import { getPlayback } from './audio'
 import { DjScratch } from './djScratch'
 import { time } from './Controls'
-import { GlobalPlayer } from './GlobalPlayer'
+import { GlobalDjPlayer } from './GlobalDjPlayer'
 import { asset, displayTitle, listeningOrder, trackDurations, tracks } from './tracks'
 import './global-dj-deck.css'
 import './global-dj-vinyl.css'
@@ -97,6 +97,7 @@ export function GlobalDjMusic() {
   const sampleBuffers = useRef<(AudioBuffer | null)[]>([null, null, null, null])
   const sampleContext = useRef<AudioContext>(null)
   const padOutput = useRef<DynamicsCompressorNode>(null)
+  const sharedRecord = useRef<HTMLDivElement>(null)
   const wheel = useRef<HTMLDivElement>(null)
   const transferLayer = useRef<HTMLDivElement>(null)
   const transfer = useRef<gsap.core.Timeline>(null)
@@ -263,7 +264,7 @@ export function GlobalDjMusic() {
     setPosition(length ? player.time : lcdDuration * fraction)
     if (player.paused) toggle()
   }
-  const popup = <GlobalPlayer continuous={continuous}
+  const popup = <GlobalDjPlayer record={sharedRecord} continuous={continuous}
     onContinuous={enabled => { player.setContinuous(enabled); setContinuous(enabled) }}
     onSelect={select}
     controls={{
@@ -441,7 +442,7 @@ export function GlobalDjMusic() {
         </div>
         <div className="dj-wheel" ref={wheel} data-scratch-ready={scratchReady} data-jog-mode={drag.current?.engaged ? drag.current.zone : 'idle'} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onLostPointerCapture={pointerUp} aria-label="Jog wheel: tap to play or pause, drag vinyl to scratch, outer rim to seek">
           <div className="dj-rim" />
-          <div className="dj-disc" data-mounted={mounted !== null}>
+          <div className="dj-shared-record" ref={sharedRecord} data-presentation="inline"><div className="dj-disc" data-mounted={mounted !== null}>
             <div className="dj-grooves" />
             {!info && mounted !== null && <div className="dj-label"><img src={asset(tracks[mounted].artwork)} alt={displayTitle(tracks[mounted]) + ' cover'} /></div>}
           {info && mounted !== null && <div className="dj-label"><div className="dj-lcd" data-long-title={displayTitle(current).length > 13}>
@@ -458,7 +459,7 @@ export function GlobalDjMusic() {
           </div></div>}
           </div>
           {mounted !== null && <div className="dj-record-reflection dj-mounted-reflection" aria-hidden="true" />}
-          <div className="dj-spindle" />
+          </div><div className="dj-spindle" />
         </div>
         <div className="dj-display"><div className="dj-screen"><button className="dj-track-trigger" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="Choose track"><img src={asset(current.artwork)} alt="" /><TrackMarquee title={displayTitle(current)} /></button>
           <input className="dj-track-progress" type="range" aria-label="Seek track" aria-valuetext={`${time(position)} of ${time(lcdDuration)}`}
@@ -508,3 +509,4 @@ export function GlobalDjMusic() {
     {status && <p className="dj-status" role="status">{status}</p>}
   </div>
 }
+

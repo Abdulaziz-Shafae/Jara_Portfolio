@@ -76,14 +76,14 @@ test('all crate transfers land and titles remain within the screen', async ({ pa
   const deckCover = page.locator('.dj-disc .dj-label img')
   const screen = page.locator('.dj-screen')
   const title = screen.locator('strong')
-  const covers = ['48c49.png', 'c743a.png', 'fc866.png', '61f0f.png', 'c183f.png', 'f2ee7.png']
+  const covers = ['/music-list/33ae5.png', 'c743a.png', 'fc866.png', '61f0f.png', 'c183f.png', 'f2ee7.png']
   for (const index of [0, 1, 2, 3, 4, 5]) {
     await slots.nth(index).click()
     if (index === 0) {
       await expect(page.locator('.dj-flight')).toHaveCount(1)
       await slots.nth(1).dispatchEvent('click')
     }
-    await expect(deckCover).toHaveAttribute('src', '/music/' + covers[index])
+    await expect(deckCover).toHaveAttribute('src', covers[index].startsWith('/') ? covers[index] : '/music/' + covers[index])
     await expect(page.locator('.dj-flight')).toHaveCount(0)
     await expect(slots.nth(index)).toHaveAttribute('data-empty', 'true')
     const fits = await screen.evaluate(element => {

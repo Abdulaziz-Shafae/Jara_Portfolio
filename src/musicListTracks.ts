@@ -1,3 +1,5 @@
+import { alRawabiArtwork } from './tracks'
+
 export const platforms = [
   { id: 'youtube', name: 'YouTube', icon: 'youtube.png' },
   { id: 'spotify', name: 'Spotify', icon: 'spotify.png' },
@@ -58,7 +60,7 @@ export const chapters: { heading: string; tracks: MusicListTrack[] }[] = [
     { title: 'MORALS', year: 2025, cover: '6be2d.png', subtitle: 'Single · UK drill · music video', star: true, story: true },
   ] },
   { heading: 'SHOWS', tracks: [
-    { title: 'مدرسة الروابي', language: 'ar', year: 2021, cover: '33ae5.png', roundedCover: true, subtitle: 'Anthem remix · with El Far3i',
+    { title: 'مدرسة الروابي', language: 'ar', year: 2021, cover: alRawabiArtwork, roundedCover: true, subtitle: 'Anthem remix · with El Far3i',
       credit: 'Soundtrack · Netflix · AlRawabi School for Girls',
       links: { youtube: 'https://www.youtube.com/watch?v=fx2oLCxSlHU', anghami: 'https://play.anghami.com/song/1026647999',
         apple: 'https://music.apple.com/us/album/alrawabi-anthem-remix-single/1658422060' } },
@@ -69,4 +71,4 @@ export const chapters: { heading: string; tracks: MusicListTrack[] }[] = [
   ] },
 ]
 
-export const musicListAsset = (file: string) => '/music-list/' + file
+export const musicListAsset = (file: string) => file.startsWith('/') ? file : '/music-list/' + file

@@ -17,7 +17,7 @@ const knobEffects = new TurntableEffects(readEffects())
 const volumeTicks = Array.from({ length: 28 }, (_, index) => -135 + index * 10)
 const order = listeningOrder
 const releaseDates: Record<string, string> = {
-  '48c49.png': '2021-08-16', // Netflix Music distributor metadata: https://www.youtube.com/watch?v=fx2oLCxSlHU
+  '/music-list/33ae5.png': '2021-08-16', // Netflix Music distributor metadata: https://www.youtube.com/watch?v=fx2oLCxSlHU
   'c743a.png': '2026-09-17', // Apple catalog lookup, 404 track 1: https://itunes.apple.com/lookup?id=6816414994&entity=song&country=us
   'fc866.png': '2025-07-30', // https://music.apple.com/us/album/dawaran-single/1830001555
   '61f0f.png': '2026-04-01', // https://music.apple.com/us/album/asli-single/1884605920

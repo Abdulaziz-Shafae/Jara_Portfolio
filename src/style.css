@@ -209,9 +209,7 @@ input[type=range]{accent-color:var(--red)}
 .crate-face{opacity:calc(1 - var(--deck-mix))}
 .crate-face img,.deck-face img,.record-art,.spindle{position:absolute;display:block;height:auto}
 .record-art{left:50%;top:50%;translate:-50% -50%;width:calc(52% + 2% * var(--deck-mix));aspect-ratio:1;border-radius:50%;overflow:hidden;background:#0a0a0a}
-.record-art img{display:block;width:100%;height:100%;object-fit:contain}
-/* The 154px AlRawabi export has a 145px opaque height and off-center padding. */
-.record-art img[src$="/48c49.png"]{position:absolute;left:50%;top:50%;width:106.21%;height:auto;translate:-49.03% -52.27%}
+.record-art img{display:block;width:100%;height:100%;object-fit:cover}
 .spindle{inset:48.3%;width:3.4%;filter:drop-shadow(1px 1px 1px #0009)}
 .stage:has(.slot:nth-child(1):hover:not(:disabled)) .disc:nth-of-type(2) .record-face,
 .stage:has(.slot:nth-child(2):hover:not(:disabled)) .disc:nth-of-type(3) .record-face,

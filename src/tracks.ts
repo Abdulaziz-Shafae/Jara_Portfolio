@@ -6,8 +6,10 @@ export interface Track {
   audio: string
 }
 
+export const alRawabiArtwork = '/music-list/33ae5.png'
+
 export const tracks: Track[] = [
-  { title: 'AlRawabi Anthem Remix', artwork: '48c49.png', audio: audioBaseUrl + '/alrawabi.mp3' },
+  { title: 'AlRawabi Anthem Remix', artwork: alRawabiArtwork, audio: audioBaseUrl + '/alrawabi.mp3' },
   { title: 'Lowkey', artwork: 'c743a.png', audio: audioBaseUrl + '/lowkey.mp3' },
   { title: 'DAWARAN', artwork: 'fc866.png', audio: audioBaseUrl + '/dawaran.mp3' },
   { title: 'Asil', artwork: '61f0f.png', audio: audioBaseUrl + '/asli.mp3' },
@@ -15,7 +17,7 @@ export const tracks: Track[] = [
   { title: '966', artwork: 'f2ee7.png', audio: audioBaseUrl + '/966.mp3' },
 ]
 
-export const asset = (filename: string) => '/music/' + filename
+export const asset = (filename: string) => filename.startsWith('/') ? filename : '/music/' + filename
 
 // Durations from loadedmetadata on the six R2 masters, indexed by crate slot.
 export const trackDurations = [117.81805, 160.055147, 150.813605, 174.706939, 159.056689, 209.74585]

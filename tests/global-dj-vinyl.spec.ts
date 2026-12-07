@@ -77,3 +77,33 @@ test('global DJ page keeps playback and route while opening the deck', async ({ 
   await expect(page.locator('.dj-shared-record')).toBeInViewport()
   expect(await page.evaluate(() => (window as Window & { __audioInstances?: number }).__audioInstances)).toBe(1)
 })
+
+test('rapid popup opening after navigation starts the record inside the viewport', async ({ page }) => {
+  await page.goto('/poc/global-dj-vinyl-player/music')
+  await page.getByRole('link', { name: 'fashion', exact: true }).click()
+  await expect(page.locator('.global-player-dock')).toHaveAttribute('data-presentation', 'mini')
+  await page.getByRole('button', { name: 'Open Now Playing' }).click()
+  const record = page.locator('.dj-shared-record')
+  await expect(record).toHaveAttribute('data-presentation', 'expanded')
+  const bounds = await record.boundingBox()
+  expect(bounds).not.toBeNull()
+  expect(bounds!.y).toBeLessThan(await page.evaluate(() => innerHeight))
+  expect(bounds!.y + bounds!.height).toBeGreaterThan(0)
+})
+
+test('popup record aligns after resizing during its transition', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1050 })
+  await page.goto('/poc/global-dj-vinyl-player/music')
+  await page.getByRole('link', { name: 'fashion', exact: true }).click()
+  await expect(page.locator('.global-player-dock')).toHaveAttribute('data-presentation', 'mini')
+  await page.getByRole('button', { name: 'Open Now Playing' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const record = page.locator('.dj-shared-record')
+  const target = page.locator('.global-player-dock .global-vinyl')
+  await expect(record).not.toHaveAttribute('data-travelling', 'true')
+  await expect.poll(async () => {
+    const [a, b] = await Promise.all([record.boundingBox(), target.boundingBox()])
+    return a && b ? Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width)) : Infinity
+  }).toBeLessThan(1)
+})
+
